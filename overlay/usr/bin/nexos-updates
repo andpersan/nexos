@@ -22,8 +22,7 @@ case "$1" in
         V=$(new)
         if [ -n "$V" ] && [ "$V" != "$(cat "$S" 2>/dev/null)" ]; then
           echo "$V" > "$S"
-          A=$(notify-send -a "Nexos" -i nexos --action=default=Open --action=open="See what's new" "Nexos $V is ready" "Open Settings to install it.")
-          [ -n "$A" ] && { nexos settings update & }
+          ( A=$(notify-send -a "Nexos" -i nexos --action=default=Open --action=open="See what's new" "Nexos $V is ready" "Open Settings to install it."); [ -n "$A" ] && exec nexos settings update ) &
         fi
       fi
       sleep 43200

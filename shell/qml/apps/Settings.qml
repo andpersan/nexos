@@ -179,11 +179,11 @@ AppWindow {
         // Looking needs no password: it only reads which Nexos is the newest on GitHub
         function look() { Sys.run(["nexos-updates", "new"], (c, o) => { up.ver = o.trim(); if (up.ver) Sys.run(["nexos-updates", "notes"], (c2, t) => { up.news = t.trim() }) }) }
         Component.onCompleted: look()
-        function check() { up.note = "Checking…"; up.work = true; up.err = ""; up.look(); Sys.run(["pkexec", "/usr/libexec/nexos-helper", "check"], (c, o) => { up.work = false; up.note = ""; if (c) { up.err = c === 126 || c === 127 ? "" : "Couldn't check. Are you online?" } else up.n = parseInt(o.trim().split("\n").pop()) || 0 }) }
+        function check() { up.note = "Checking…"; up.work = true; up.err = ""; up.look(); Sys.run(["pkexec", "/usr/libexec/nexos-helper", "check"], (c, o) => { up.work = false; up.note = ""; if (c) { up.err = c === 126 ? "" : c === 127 ? "Nexos couldn't ask for your password. Sign out and in again, then try once more." : "Couldn't check. Are you online?" } else up.n = parseInt(o.trim().split("\n").pop()) || 0 }) }
         function install() {
             const v = up.ver; up.work = true; up.err = ""; up.note = "Starting…"
             Sys.stream(["sh", "-c", "pkexec /usr/libexec/nexos-helper update || exit; flatpak update --user -y --noninteractive || true"], t => { const l = t.split("\n").filter(x => x.trim()); if (l.length) up.note = l[l.length - 1].slice(0, 80) },
-                c => { up.work = false; up.note = ""; if (c) { up.err = c === 126 || c === 127 ? "" : "The update didn't finish. Check your internet and try again."; return } up.n = 0; if (v) { up.ver = ""; up.restart = true } })
+                c => { up.work = false; up.note = ""; if (c) { up.err = c === 126 ? "" : c === 127 ? "Nexos couldn't ask for your password. Sign out and in again, then try once more." : "The update didn't finish. Check your internet and try again."; return } up.n = 0; if (v) { up.ver = ""; up.restart = true } })
         }
         RowLayout { spacing: 16; AppIcon { icon: "nexos"; s: 72 } ColumnLayout { spacing: 4
             Txt { text: up.restart ? "Almost done" : up.ver ? "Nexos " + up.ver + " is ready" : up.n === 0 ? "Nexos is up to date" : up.n > 0 ? up.n + (up.n === 1 ? " update is ready" : " updates are ready") : "Nexos " + Sys.version; font.pixelSize: 18; font.weight: Font.Bold }
