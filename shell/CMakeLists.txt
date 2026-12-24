@@ -24,3 +24,8 @@ qt_add_resources(nexos logo PREFIX "/" BASE ${CMAKE_SOURCE_DIR}/../assets FILES 
 target_compile_definitions(nexos PRIVATE NEXOS_VERSION="${PROJECT_VERSION}")
 target_link_libraries(nexos PRIVATE Qt6::Core Qt6::Gui Qt6::GuiPrivate Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus Qt6::Network Qt6::Svg Qt6::WaylandClient LayerShellQt::Interface PkgConfig::WL ${CMAKE_DL_LIBS})
 install(TARGETS nexos RUNTIME DESTINATION bin)
+
+# Lets the window manager draw with the processor on screens without 3D
+add_library(nexos-softgl MODULE softgl/softgl.c)
+target_link_libraries(nexos-softgl PRIVATE ${CMAKE_DL_LIBS})
+install(TARGETS nexos-softgl LIBRARY DESTINATION lib/nexos)

@@ -12,5 +12,7 @@ fi
 [ -d /run/live/medium ] || nexos-updates watch &
 (sleep 40; nexos-lock prepare) &
 mkdir -p "$HOME/Desktop"
+# The desktop counts as up once the shell has stayed alive for a moment
+(sleep 5; pgrep -u "$(id -u)" -f "^nexos shell" >/dev/null && : > "$XDG_RUNTIME_DIR/nexos-up" && rm -f /tmp/nexos-desktop-error) &
 i=0
 while [ $i -lt 6 ]; do nexos shell; RC=$?; [ $RC -eq 0 ] && break; i=$((i+1)); export NEXOS_NO_INTRO=1; sleep 1; done

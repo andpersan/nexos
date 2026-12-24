@@ -1,3 +1,4 @@
 #!/bin/sh
+: > "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/nexos-bye"   # tells nexos-session this was on purpose
 waydroid session stop 2>/dev/null
 pkill -u "$(id -u)" -x wayfire; pkill -u "$(id -u)" -x labwc

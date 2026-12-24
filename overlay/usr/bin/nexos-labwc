@@ -8,5 +8,7 @@ fi
 if [ "$1" = --inside ]; then
   shift; export WLR_BACKENDS=x11 WLR_RENDERER=pixman NEXOS_PLAIN=1; unset WAYLAND_DISPLAY; exec labwc "$@"
 fi
-have_card && exec labwc "$@"
-exec xinit /usr/bin/nexos-labwc --inside "$@" -- /usr/bin/X :9 -config nexos-plain.conf "vt${XDG_VTNR:-7}" -keeptty -nolisten tcp -s 0 -dpms -quiet
+CONF="-config nexos-plain.conf"
+if [ "$1" = --plain ]; then shift; have_card && CONF=   # last resort: X with whatever driver it finds
+elif have_card; then exec labwc "$@"; fi
+exec xinit /usr/bin/nexos-labwc --inside "$@" -- /usr/bin/X :9 $CONF "vt${XDG_VTNR:-7}" -keeptty -nolisten tcp -s 0 -dpms -quiet

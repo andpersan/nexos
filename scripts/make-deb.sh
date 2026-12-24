@@ -3,9 +3,9 @@
 set -e
 cd "$(dirname "$(readlink -f "$0")")/.."; V=$(cat VERSION); D=build/deb; rm -rf $D; mkdir -p $D/DEBIAN $D/usr/lib/x86_64-linux-gnu/wayfire $D/usr/share/wayfire/metadata $D/usr/share/doc/nexos-desktop
 scripts/chroot.sh build/dev sh -ec 'cmake -S /src/shell -B /tmp/sb -G Ninja -DCMAKE_BUILD_TYPE=MinSizeRel >/tmp/cm.log 2>&1; ninja -C /tmp/sb | tail -1; [ -d /tmp/wb ] || meson setup /tmp/wb /src/wayfire-plugins --prefix=/usr >/dev/null; ninja -C /tmp/wb | tail -1
-  install -s -m755 /tmp/sb/nexos /src/build/deb-nexos; for p in decor anim; do install -s -m644 /tmp/wb/libnexos-$p.so /src/build/deb-$p.so; done
+  install -s -m755 /tmp/sb/nexos /src/build/deb-nexos; install -s -m644 /tmp/sb/libnexos-softgl.so /src/build/deb-softgl.so; for p in decor anim; do install -s -m644 /tmp/wb/libnexos-$p.so /src/build/deb-$p.so; done
   mkdir -p /tmp/sd/debian; cd /tmp/sd; echo "Source: x" > debian/control; dpkg-shlibdeps -O --ignore-missing-info /src/build/deb-nexos /src/build/deb-decor.so /src/build/deb-anim.so 2>/dev/null | sed "s/^shlibs:Depends=//" > /src/build/shlibs'
-cp -a overlay/. $D/; for d in Desktop Documents Downloads Music Pictures Videos; do mkdir -p $D/etc/skel/$d; done; install -m755 build/deb-nexos $D/usr/bin/nexos; for p in decor anim; do install -m644 build/deb-$p.so $D/usr/lib/x86_64-linux-gnu/wayfire/libnexos-$p.so; done; cp wayfire-plugins/metadata/*.xml $D/usr/share/wayfire/metadata/
+cp -a overlay/. $D/; for d in Desktop Documents Downloads Music Pictures Videos; do mkdir -p $D/etc/skel/$d; done; install -m755 build/deb-nexos $D/usr/bin/nexos; install -D -m644 build/deb-softgl.so $D/usr/lib/nexos/libnexos-softgl.so; for p in decor anim; do install -m644 build/deb-$p.so $D/usr/lib/x86_64-linux-gnu/wayfire/libnexos-$p.so; done; cp wayfire-plugins/metadata/*.xml $D/usr/share/wayfire/metadata/
 printf 'Nexos desktop\nWindow effects build on Wayfire (MIT licence):\n' > $D/usr/share/doc/nexos-desktop/copyright; cat wayfire-plugins/LICENSE.wayfire >> $D/usr/share/doc/nexos-desktop/copyright
 Q=$(grep -E '^qml6|^qt6' packages/runtime.list | tr '\n' ' ' | tr -s ' ' | sed 's/ $//; s/ /, /g')
 cat > $D/DEBIAN/control <<C

@@ -1,17 +1,23 @@
-#!/bin/sh
-# Starts the Nexos desktop. Picks the best graphics path and falls back if one doesn't work.
+#!/bin/bash
+# Starts the Nexos desktop. Tries the best graphics first, and moves on to simpler ones until a desktop is really up.
 export XDG_CURRENT_DESKTOP=Nexos XDG_SESSION_DESKTOP=nexos XDG_SESSION_TYPE=wayland
 export MOZ_ENABLE_WAYLAND=1 QT_QPA_PLATFORMTHEME=gtk3 ELECTRON_OZONE_PLATFORM_HINT=auto SDL_VIDEODRIVER=wayland,x11 _JAVA_AWT_WM_NONREPARENTING=1
 export XDG_DATA_DIRS="/usr/share/nexos:$HOME/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share"
 export XCURSOR_THEME=Nexos XCURSOR_SIZE=24 PATH="$HOME/.local/bin:$PATH"
 [ -f /etc/default/locale ] && . /etc/default/locale && export LANG LANGUAGE
-LOG="${XDG_RUNTIME_DIR:-/tmp}/nexos-session.log"; exec >"$LOG" 2>&1
 cd "$HOME" || exit 1
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+C="$HOME/.cache/nexos"; mkdir -p "$C"; LOG="$C/session.log"; [ -f "$LOG" ] && mv -f "$LOG" "$C/session.old.log"
+exec >"$LOG" 2>&1
+UP="$XDG_RUNTIME_DIR/nexos-up"; BYE="$XDG_RUNTIME_DIR/nexos-bye"; FAILED="$C/graphics-failed"; ERR=/tmp/nexos-desktop-error
+rm -f "$BYE"
+
 nexos-labwc --check && CARD=1 || CARD=0
-VM=$(systemd-detect-virt --vm 2>/dev/null || true)
-if [ -n "$VM" ] && [ "$VM" != none ]; then export WLR_NO_HARDWARE_CURSORS=1 WLR_DRM_NO_MODIFIERS=1; fi
-# Virtual machines often start at 800x600. Pick a comfortable size unless one was chosen in Settings.
-if [ -n "$VM" ] && [ "$VM" != none ]; then
+DRV=$(for d in /sys/class/drm/card[0-9]*/device/driver; do basename "$(readlink -f "$d")"; done 2>/dev/null | sort -u | paste -sd+)
+VM=$(systemd-detect-virt --vm 2>/dev/null || true); [ "$VM" = none ] && VM=
+if [ -n "$VM" ]; then
+  export WLR_NO_HARDWARE_CURSORS=1 WLR_DRM_NO_MODIFIERS=1
+  # Virtual machines often start at 800x600. Pick a comfortable size unless one was chosen in Settings.
   for c in /sys/class/drm/card*-*; do
     [ "$(cat "$c/status" 2>/dev/null)" = connected ] || continue
     P=$(head -1 "$c/modes"); N=${c##*/}; N=${N#card*-}
@@ -19,22 +25,42 @@ if [ -n "$VM" ] && [ "$VM" != none ]; then
       for m in 1440x900 1280x800 1280x720 1280x768 1152x864 1024x768; do grep -qx "$m" "$c/modes" && { NEXOS_MODES="$NEXOS_MODES $N=$m"; break; }; done
     fi
   done
-  export NEXOS_MODES; echo "screen: ${NEXOS_MODES:-automatic}"
+  export NEXOS_MODES
 fi
 export WLR_RENDERER_ALLOW_SOFTWARE=1 MALLOC_ARENA_MAX=2
-GPU=$(nexos probe-gl 2>/dev/null); echo "graphics: ${GPU:-none}  virtual machine: ${VM:-no}"
+GPU=$(nexos probe-gl 2>/dev/null)
 case "$GPU" in ""|none|*llvmpipe*|*softpipe*) SOFT=1;; *) SOFT=0;; esac
 grep -qw nexos.safe /proc/cmdline && SAFE=1 || SAFE=0
-[ $CARD = 1 ] || { SAFE=1; echo "no graphics driver, using the plain screen"; }
+[ $CARD = 1 ] || SAFE=1
 export NEXOS_GPU="$GPU" NEXOS_SOFT=$SOFT
-nexos apply "auto-lite=$SOFT"
-try() { T0=$(date +%s); "$@"; RC=$?; T=$(( $(date +%s) - T0 )); echo "$1 ended with code $RC after ${T}s"; [ $T -gt 15 ] || [ $RC -eq 0 ]; }
+echo "$(nexos --version)  driver: ${DRV:-none}  graphics: ${GPU:-none}  virtual machine: ${VM:-no}  simple: $SAFE  screen: ${NEXOS_MODES:-automatic}"
+
+leftovers() { for p in nexos-session-start "nexos shell" "swayidle -w" "nexos-updates watch" polkit-mate-authentication-agent; do pkill -u "$(id -u)" -f "$p"; done; }
+# try <name> <command...>   comes back only if that way of drawing didn't work
+try() {
+  local name=$1 key t0 rc t; shift
+  key="$name $(nexos --version) ${DRV:-none} $SAFE"
+  if [ "$name" != last ] && [ "$(grep -cxF "$key" "$FAILED" 2>/dev/null)" -ge 2 ]; then echo "--- skipping $name, it failed here before"; return 1; fi
+  echo "--- trying $name"; rm -f "$UP"; t0=$SECONDS
+  "$@"; rc=$?; t=$((SECONDS - t0)); echo "--- $name ended with code $rc after ${t}s, $([ -e "$UP" ] && echo "desktop was up" || echo "desktop never came up")"
+  [ -e "$BYE" ] && exit 0
+  if [ -e "$UP" ] && [ $t -gt 90 ]; then exit $rc; fi
+  # Failing at once can also mean the login screen has not let go of the display yet, so wait a moment
+  echo "$key" >> "$FAILED"; leftovers; sleep 1.5; return 1
+}
+
 if [ $SAFE = 0 ]; then
-  try wayfire -c "$HOME/.config/wayfire.ini" && exit 0
-  export LIBGL_ALWAYS_SOFTWARE=1 WLR_DRM_NO_ATOMIC=1 NEXOS_SOFT=1; nexos apply auto-lite=1
-  try wayfire -c "$HOME/.config/wayfire.ini" && exit 0
+  nexos apply "auto-lite=$SOFT"; try full wayfire -c "$HOME/.config/wayfire.ini"
+  # No usable 3D: let the processor draw, on the screen device itself
+  export LIBGL_ALWAYS_SOFTWARE=1 NEXOS_SOFT=1; nexos apply auto-lite=1
+  try full-software env LD_PRELOAD=/usr/lib/nexos/libnexos-softgl.so wayfire -c "$HOME/.config/wayfire.ini"
 fi
-# Safe graphics: a simpler window manager that needs no 3D at all
+# Simple graphics: a plainer window manager that needs no 3D at all
 export WLR_RENDERER=pixman LIBGL_ALWAYS_SOFTWARE=1 NEXOS_SOFT=1 NEXOS_FALLBACK=1; nexos apply auto-lite=1
-try nexos-labwc && exit 0
-WLR_DRM_NO_ATOMIC=1 exec nexos-labwc
+try simple nexos-labwc; try simple nexos-labwc
+[ $CARD = 1 ] && WLR_DRM_NO_ATOMIC=1 try simple-old nexos-labwc
+try last nexos-labwc --plain
+# Nothing worked. Leave a note that the login screen can show.
+{ echo "$(date '+%F %T')"; grep -avE "dbind|GLib|^$|addr2line" "$LOG" | tail -60 | cut -c1-170; } > "$ERR.new" 2>/dev/null && chmod 644 "$ERR.new" && mv -f "$ERR.new" "$ERR"
+rm -f "$FAILED"   # start over next time
+exit 1

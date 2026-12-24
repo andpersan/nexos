@@ -1,4 +1,4 @@
-- Nexos now gets its own updates from GitHub. Look in Settings > Updates.
-- The lock screen shows your name and what to do.
-- A new "simple graphics" start option for computers where no graphics driver works.
-- Windows apps show up in Apps and have smooth text.
+- The full animated desktop now works in VirtualBox without 3D graphics.
+- Fixed being sent back to the login screen after signing in. If the desktop can't start, Nexos now tries other ways, and tells you why if none work.
+- The language list in the installer no longer covers the whole screen.
+- The VirtualBox starter is fixed.

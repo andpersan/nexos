@@ -4,6 +4,8 @@ import "../common"
 Window {
     id: w; visible: true; visibility: Window.FullScreen; color: "#0A1020"
     property var users: Greetd.users(); property int cur: 0; property bool busy: false; property string err: ""
+    // left by nexos-session when no way of drawing the desktop worked
+    readonly property string why: Sys.exists("/tmp/nexos-desktop-error") ? Sys.read("/tmp/nexos-desktop-error") : ""
     Component.onCompleted: { show_.start(); pw.forceActiveFocus() }
     Image { id: bg; anchors.fill: parent; source: "file:///usr/share/backgrounds/nexos/Flow Dark.jpg"; fillMode: Image.PreserveAspectCrop; sourceSize.width: 1920; opacity: 0; scale: 1.08 }
     ParallelAnimation { id: show_; NumberAnimation { target: bg; property: "opacity"; to: 1; duration: 900 } NumberAnimation { target: bg; property: "scale"; to: 1; duration: 1600; easing.type: Easing.OutExpo } NumberAnimation { target: box; property: "opacity"; from: 0; to: 1; duration: 700 } NumberAnimation { target: box; property: "off"; from: 40; to: 0; duration: 900; easing.type: Easing.OutExpo } }
@@ -17,7 +19,14 @@ Window {
             TextInput { id: pw; anchors.fill: parent; anchors.leftMargin: 18; anchors.rightMargin: 42; verticalAlignment: TextInput.AlignVCenter; echoMode: TextInput.Password; color: "#FFFFFF"; font.pixelSize: 14; clip: true; focus: true; text: Sys.live ? "live" : ""; enabled: !w.busy; onAccepted: w.go() } Text { visible: !pw.text; x: 18; anchors.verticalCenter: parent.verticalCenter; text: "Password"; color: "#B3FFFFFF"; font.family: "Inter"; font.pixelSize: 14 }
             Rectangle { width: 30; height: 30; radius: 15; anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter; color: pw.text ? "#FFFFFF" : "#33FFFFFF"; Sym { visible: !w.busy; anchors.centerIn: parent; name: "chevron-right"; s: 16; color: pw.text ? "#1B2440" : "#FFFFFF" } Spinner { visible: w.busy; anchors.centerIn: parent; width: 18; height: 18; color: "#1B2440" } MouseArea { anchors.fill: parent; onClicked: w.go() } }
             SequentialAnimation { id: shake; loops: 2; NumberAnimation { target: pf; property: "anchors.horizontalCenterOffset"; to: 9; duration: 45 } NumberAnimation { target: pf; property: "anchors.horizontalCenterOffset"; to: -9; duration: 80 } NumberAnimation { target: pf; property: "anchors.horizontalCenterOffset"; to: 0; duration: 45 } } }
-        Text { y: 188; anchors.horizontalCenter: parent.horizontalCenter; text: w.err || (w.users.length > 1 ? "Click the picture to switch person" : ""); color: w.err ? "#FFB3AD" : "#A6FFFFFF"; font.family: "Inter"; font.pixelSize: 13 } }
+        Text { y: 188; anchors.horizontalCenter: parent.horizontalCenter; text: w.err || (w.why === "" && w.users.length > 1 ? "Click the picture to switch person" : ""); color: w.err ? "#FFB3AD" : "#A6FFFFFF"; font.family: "Inter"; font.pixelSize: 13 } }
+    Row { visible: w.why !== "" && w.err === ""; opacity: box.opacity; anchors.horizontalCenter: parent.horizontalCenter; y: box.y + 188; spacing: 6
+        Text { text: "The desktop couldn't start on this screen."; color: "#FFB3AD"; font.family: "Inter"; font.pixelSize: 13 }
+        Text { text: "Show details"; color: "#FFFFFF"; font.family: "Inter"; font.pixelSize: 13; font.underline: true; MouseArea { anchors.fill: parent; anchors.margins: -8; cursorShape: Qt.PointingHandCursor; onClicked: det.visible = true } } }
+    Rectangle { id: det; visible: false; z: 9; anchors.fill: parent; color: "#F20A1020"
+        MouseArea { anchors.fill: parent; onClicked: { det.visible = false; pw.forceActiveFocus() } }
+        Text { x: 40; y: 26; text: "What went wrong (click to close)"; color: "#FFFFFF"; font.family: "Inter"; font.pixelSize: 17; font.weight: Font.DemiBold }
+        Text { x: 40; anchors.bottom: parent.bottom; anchors.bottomMargin: 24; width: parent.width - 80; height: Math.min(implicitHeight, parent.height - 90); clip: true; verticalAlignment: Text.AlignBottom; textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere; text: w.why; color: "#D5DBE8"; font.family: "JetBrains Mono"; font.pixelSize: 11 } }
     function go() { if (!users.length || busy) return; busy = true; err = ""; Greetd.login(users[cur].user, pw.text) }
     Connections { target: Greetd; function onFailed(x) { w.busy = false; w.err = x; pw.text = ""; shake.start(); pw.forceActiveFocus() } function onSuccess() { fade.start() } }
     Rectangle { id: cover; anchors.fill: parent; color: "#0A1020"; opacity: 0; NumberAnimation { id: fade; target: cover; property: "opacity"; to: 1; duration: 260; onFinished: Qt.quit() } }
