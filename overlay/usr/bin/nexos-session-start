@@ -10,6 +10,7 @@ if [ ! -d /run/live/medium ]; then
   [ "${L:-0}" -gt 0 ] 2>/dev/null && swayidle -w timeout $((L*60)) nexos-lock before-sleep nexos-lock &
 fi
 [ -d /run/live/medium ] || nexos-updates watch &
+(sleep 40; nexos-lock prepare) &
 mkdir -p "$HOME/Desktop"
 i=0
 while [ $i -lt 6 ]; do nexos shell; RC=$?; [ $RC -eq 0 ] && break; i=$((i+1)); export NEXOS_NO_INTRO=1; sleep 1; done
