@@ -1,0 +1,13 @@
+title-text: ""
+desktop-image: "background.png"
+desktop-image-scale-method: "stretch"
+desktop-color: "#0A1020"
+terminal-font: "Inter Regular 16"
+terminal-left: "0"
+terminal-top: "0"
+terminal-width: "100%"
+terminal-height: "100%"
+terminal-border: "0"
++ image { left = 50%-200 top = 29%-200 width = 400 height = 400 file = "mark.png" }
++ boot_menu { left = 50%-230 top = 50% width = 460 height = 40% item_font = "Inter Regular 18" item_color = "#A9B4CC" selected_item_font = "Inter Regular 18" selected_item_color = "#FFFFFF" item_height = 30 item_padding = 12 item_spacing = 24 selected_item_pixmap_style = "select_*.png" scrollbar = false icon_width = 0 item_icon_space = 0 }
++ label { id = "__timeout__" left = 0 top = 91% width = 100% align = "center" font = "Inter Regular 14" color = "#6F7C98" text = "Starting in %d seconds. Use the arrow keys to choose." }

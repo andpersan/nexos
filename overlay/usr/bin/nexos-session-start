@@ -1,0 +1,15 @@
+#!/bin/sh
+# Runs once the window manager is up
+nexos-fill-screen
+V="WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_DATA_DIRS WAYFIRE_SOCKET MOZ_ENABLE_WAYLAND QT_QPA_PLATFORMTHEME ELECTRON_OZONE_PLATFORM_HINT XCURSOR_THEME XCURSOR_SIZE PATH NEXOS_GPU NEXOS_SOFT NEXOS_FALLBACK"
+dbus-update-activation-environment --systemd $V 2>/dev/null
+nexos apply; xdg-user-dirs-update 2>/dev/null
+for a in /usr/lib/x86_64-linux-gnu/polkit-mate/polkit-mate-authentication-agent-1 /usr/libexec/polkit-mate-authentication-agent-1; do [ -x $a ] && { $a & break; }; done
+if [ ! -d /run/live/medium ]; then
+  L=$(jq -r '.lockAfter // 10' "$HOME/.config/nexos/settings.json" 2>/dev/null || echo 10)
+  [ "${L:-0}" -gt 0 ] 2>/dev/null && swayidle -w timeout $((L*60)) nexos-lock before-sleep nexos-lock &
+fi
+[ -d /run/live/medium ] || nexos-updates watch &
+mkdir -p "$HOME/Desktop"
+i=0
+while [ $i -lt 6 ]; do nexos shell; RC=$?; [ $RC -eq 0 ] && break; i=$((i+1)); export NEXOS_NO_INTRO=1; sleep 1; done

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Files
+Comment=Look through your files
+Exec=thunar %U
+Icon=nexos-files
+Categories=System;FileManager;
+Keywords=finder;explorer;folder;
+MimeType=inode/directory;
+StartupWMClass=thunar

@@ -1,0 +1,68 @@
+NEXOS
+=====
+
+Nexos is a light Linux system with a Mac-style desktop that runs Linux,
+Android and many Windows apps. It's built on Debian 13.
+
+TRY IT IN VIRTUALBOX
+--------------------
+1. Install VirtualBox 7 from virtualbox.org if you don't have it.
+2. Double-click "Run-Nexos-in-VirtualBox.cmd". It downloads Nexos (about 1 GB),
+   makes the machine and starts it.
+   If Windows shows a blue warning, click "More info", then "Run anyway".
+
+Making the machine by hand instead:
+  Type Linux, version Debian (64-bit). Memory 4096 MB. Processors 2 or more.
+  Disk 25 GB or more. Display: Graphics Controller VMSVGA, Video Memory 128 MB.
+  System > Pointing Device: USB Tablet.
+
+TRY OR INSTALL IT ON A REAL PC
+------------------------------
+1. Download Nexos.iso from github.com/andpersan/nexos/releases and put it on a
+   USB stick (4 GB or more) with Rufus (rufus.ie) or balenaEtcher.
+   Everything on the stick is erased.
+2. Start the PC from the stick (usually F12, F10 or Esc right after switching on).
+3. Look around. Nothing on the PC changes until you click Install Nexos.
+4. BACK UP YOUR FILES before installing. "Erase disk" really does erase everything.
+
+The live disc signs in by itself. If it ever asks: user nexos, password live.
+
+UPDATES
+-------
+Nexos tells you when a new version is out. Install it in Settings > Updates.
+
+ANDROID APPS
+------------
+Settings > Android Apps > Set up Android. It downloads about 1 GB and needs
+3.5 GB free, so install Nexos to a disk first. Then double-click any .apk,
+or install the F-Droid store with one click.
+Apps made only for phone (ARM) processors don't run.
+
+WINDOWS APPS
+------------
+Double-click an .exe. The first time, Nexos offers to install Wine.
+For games, use Steam from the Store. Online games with anti-cheat often
+refuse to run on Linux.
+
+HANDY KEYS (Super is the Windows key)
+-------------------------------------
+Super+Space  search            Super+A    all apps
+Super+Tab    all windows       Alt+Tab    switch window
+Super+Q      close             Super+M    minimize
+Super+arrows half screen       Super+L    lock
+Super+Shift+4  picture of part of the screen
+In VirtualBox, Windows may catch the Super key. Input > Keyboard >
+Keyboard Settings has "Auto Capture Keyboard".
+
+IF THE SCREEN STAYS BLACK
+-------------------------
+Restart and choose "simple graphics" in the boot menu. It works without any
+graphics driver, but there are fewer window animations.
+In VirtualBox you can also shut Nexos down and change Settings > Display >
+Graphics Controller to VBoxSVGA. Keep 3D Acceleration off.
+
+WHAT'S INSIDE
+-------------
+Nexos's own code, icons, wallpapers and sounds were made for this project.
+It also includes Debian, Wayfire, Firefox ESR, Waydroid, Thunar and many other
+open-source programs under their own licences (/usr/share/doc on the system).

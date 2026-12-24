@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Firefox
+Comment=Browse the web
+Exec=firefox-esr %u
+Icon=firefox-esr
+Categories=Network;WebBrowser;
+Keywords=internet;browser;web;
+MimeType=text/html;application/xhtml+xml;application/pdf;x-scheme-handler/http;x-scheme-handler/https;
+StartupWMClass=firefox-esr

@@ -1,0 +1,42 @@
+#!/bin/bash
+# The few things Nexos needs administrator rights for. Started through pkexec, which asks for a password.
+set -u; export PATH=/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
+[ "$(id -u)" = 0 ] || exit 1
+APT="apt-get -y -o Dpkg::Options::=--force-confold -o Dpkg::Use-Pty=0"
+# Fetch the lists of new versions. If Nexos's own source can't be reached, that must not hold back Debian's security fixes.
+refresh() {
+  apt-get update -qq -o APT::Update::Error-Mode=any 2>/dev/null && return 0
+  apt-get update -qq -o APT::Update::Error-Mode=any -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0 || return 1
+  echo "Couldn't reach every source, so some updates may be missing."
+}
+soft_gpu() { [ ! -e /dev/dri/renderD128 ] && return 0; systemd-detect-virt -q --vm && return 0; lspci -k 2>/dev/null | grep -A3 -iE "vga|3d" | grep -q "driver in use: nvidia"; }
+case "${1:-}" in
+  android-setup)
+    T=${2:-VANILLA}; [ "$T" = GAPPS ] || T=VANILLA
+    grep -qm1 -w sse4_2 /proc/cpuinfo || { echo "This processor is too old for Android (it needs SSE4.2)."; exit 1; }
+    modprobe binder_linux devices=binder,hwbinder,vndbinder || { echo "Couldn't load the Android driver."; exit 1; }
+    FREE=$(df --output=avail -m /var/lib | tail -1); [ "$FREE" -gt 3500 ] || { echo "Android needs about 3.5 GB of free space, and there is only $((FREE/1024)) GB. On the live disc, install Nexos first."; exit 1; }
+    systemctl stop waydroid-container 2>/dev/null
+    waydroid init -f -s "$T" || { echo "The Android download didn't finish. Check your internet and try again."; exit 1; }
+    # Android apps open in their own windows; without a usable graphics card Android draws with the processor
+    C=/var/lib/waydroid/waydroid.cfg; sed -i '/^ro.hardware.gralloc\|^ro.hardware.egl\|^persist.waydroid.multi_windows\|^debug.sf.nobootanimation\|^ro.hw_timeout_multiplier/d' $C
+    grep -q '^\[properties\]' $C || printf '\n[properties]\n' >> $C
+    sed -i '/^\[properties\]/a persist.waydroid.multi_windows = true\ndebug.sf.nobootanimation = 1' $C
+    if soft_gpu; then echo "No suitable graphics card found, so Android will draw with the processor."; sed -i '/^\[properties\]/a ro.hardware.gralloc = default\nro.hardware.egl = swiftshader\nro.hw_timeout_multiplier = 6' $C; fi
+    waydroid upgrade -o
+    systemctl enable --now waydroid-container;;
+  android-service) systemctl enable --now waydroid-container;;
+  android-remove) systemctl disable --now waydroid-container; umount -l /var/lib/waydroid/rootfs 2>/dev/null; rm -rf /var/lib/waydroid /home/*/.local/share/waydroid;;
+  wine-install) dpkg --add-architecture i386; refresh && $APT --no-install-recommends install wine wine64 wine32:i386 winetricks fonts-liberation fonts-roboto-unhinted fonts-croscore libvulkan1:i386 mesa-vulkan-drivers:i386 libgl1-mesa-dri:i386 cabextract;;
+  wine-remove) $APT purge 'wine*' winetricks && $APT autoremove;;
+  deb-install) F=$(readlink -f "${2:-}"); case "$F" in *.deb) [ -f "$F" ] || exit 1; T=$(mktemp -d); cp "$F" "$T/app.deb"; chmod -R a+rX "$T"; refresh; $APT install "$T/app.deb"; R=$?; rm -rf "$T"; exit $R;; *) exit 1;; esac;;
+  deb-remove) [[ "${2:-}" =~ ^[a-z0-9][a-z0-9+.-]+$ ]] || exit 1; case "$2" in nexos*|wayfire|systemd*|linux-image*|libc6|bash|sudo|greetd|firefox-esr-l10n) echo "That is part of Nexos."; exit 1;; esac; $APT purge "$2" && $APT autoremove;;
+  pkg-install) shift; for p; do [[ "$p" =~ ^[a-z0-9][a-z0-9+.:-]+$ ]] || exit 1; done; refresh; $APT install "$@";;
+  check) refresh || exit 1; apt-get -s full-upgrade | grep -c '^Inst' || true;;
+  update) refresh && $APT full-upgrade && $APT autoremove && apt-get clean;;
+  timezone) [ -f "/usr/share/zoneinfo/${2:-}" ] && [[ "$2" =~ ^[A-Za-z0-9_+/-]+$ ]] && timedatectl set-timezone "$2";;
+  keyboard) [[ "${2:-}" =~ ^[a-z]{2,8}$ ]] && sed -i "s/^XKBLAYOUT=.*/XKBLAYOUT=\"$2\"/" /etc/default/keyboard;;
+  hostname) [[ "${2:-}" =~ ^[a-zA-Z0-9][a-zA-Z0-9-]{0,62}$ ]] && hostnamectl set-hostname "$2" && sed -i "s/^127\.0\.1\.1.*/127.0.1.1\t$2/" /etc/hosts;;
+  autologin) U=${PKEXEC_UID:+$(id -nu "$PKEXEC_UID")}; [ -n "$U" ] || exit 1; sed -i '/^\[initial_session\]/,$d' /etc/greetd/config.toml; [ "${2:-}" = on ] && printf '[initial_session]\ncommand = "nexos-session"\nuser = "%s"\n' "$U" >> /etc/greetd/config.toml; exit 0;;
+  *) echo "unknown request"; exit 2;;
+esac

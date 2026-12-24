@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Archives
+Comment=Open and make ZIP files
+Exec=file-roller %U
+Icon=nexos-archive
+Categories=Utility;
+Keywords=zip;rar;extract;
+MimeType=application/zip;application/x-7z-compressed;application/x-tar;application/x-compressed-tar;application/vnd.rar;
+StartupWMClass=org.gnome.FileRoller

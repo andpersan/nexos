@@ -1,0 +1,65 @@
+name: Release Nexos
+
+# Press "Run workflow" on the Actions tab to publish the version in VERSION.
+# It builds the disc, puts it under Releases, and sends the new version to every Nexos computer.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Is this version new?
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(cat VERSION); echo "version=$V" >> "$GITHUB_OUTPUT"
+          if gh release view "v$V" >/dev/null 2>&1; then echo "Version $V is already released. Change VERSION to make a new one."; echo "new=no" >> "$GITHUB_OUTPUT"; else echo "new=yes" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Make room and get the tools
+        if: steps.v.outputs.new == 'yes'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mmdebstrap debian-archive-keyring squashfs-tools xorriso mtools dosfstools
+
+      - name: Build Nexos
+        if: steps.v.outputs.new == 'yes'
+        run: |
+          sudo scripts/make-dev.sh
+          sudo scripts/build-iso.sh
+          sudo chown -R "$USER" out build/*.deb
+
+      - name: Put the disc under Releases
+        if: steps.v.outputs.new == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.v.outputs.version }}
+        run: |
+          (cd out && sha256sum Nexos.iso > Nexos.iso.sha256)
+          cp "release/Run Nexos in VirtualBox.cmd" Run-Nexos-in-VirtualBox.cmd
+          gh release create "v$V" --target "$GITHUB_SHA" --title "Nexos $V" --notes-file NOTES.md out/Nexos.iso out/Nexos.iso.sha256 Run-Nexos-in-VirtualBox.cmd release/README.txt
+
+      - name: Send the update to Nexos computers
+        if: steps.v.outputs.new == 'yes'
+        env:
+          KEY: ${{ secrets.NEXOS_SIGNING_KEY }}
+          V: ${{ steps.v.outputs.version }}
+        run: |
+          if [ -z "$KEY" ]; then echo "::error::The disc is released, but computers won't get the update: the NEXOS_SIGNING_KEY secret is missing."; exit 1; fi
+          export GNUPGHOME=$(mktemp -d); printf '%s\n' "$KEY" | gpg --batch --quiet --import
+          scripts/make-repo.sh
+          cd out/updates
+          git init -q -b updates
+          git add -A
+          git -c user.name="Nexos" -c user.email="nexos@users.noreply.github.com" commit -q -m "Nexos $V"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" updates

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Open with Nexos
+Comment=Install or run this file
+Exec=nexos open %f
+Icon=nexos-store
+Categories=System;
+Keywords=
+NoDisplay=true
+MimeType=application/vnd.android.package-archive;application/x-ms-dos-executable;application/x-msdownload;application/vnd.microsoft.portable-executable;application/x-msi;application/vnd.debian.binary-package;application/x-deb;application/vnd.appimage;application/x-iso9660-appimage;application/vnd.flatpak.ref;
+StartupWMClass=org.nexos.open

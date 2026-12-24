@@ -1,0 +1,24 @@
+#!/bin/bash
+# Android on Nexos (Waydroid). Usage: nexos-android status|setup [VANILLA|GAPPS]|start|stop|show|install FILE.apk|fdroid|remove
+CFG=/var/lib/waydroid/waydroid.cfg
+have() { [ -f "$CFG" ] && [ -f /var/lib/waydroid/images/system.img ]; }
+running() { waydroid status 2>/dev/null | grep -q "Session:.*RUNNING"; }
+booted() { [ "$(timeout 5 waydroid prop get sys.boot_completed 2>/dev/null | tail -1)" = 1 ]; }
+say() { echo "$*"; }
+start() {
+  have || { say "Android isn't set up yet."; return 3; }
+  systemctl is-active --quiet waydroid-container || pkexec /usr/libexec/nexos-helper android-service || return 1
+  if ! running; then setsid waydroid session start >"$XDG_RUNTIME_DIR/nexos-android.log" 2>&1 & fi
+  for i in $(seq 1 "${1:-240}"); do booted && return 0; sleep 1; done
+  say "Android is taking too long to start."; return 1; }
+case "$1" in
+  status) have || { echo missing; exit; }; running && echo running || echo stopped;;
+  setup) pkexec /usr/libexec/nexos-helper android-setup "${2:-VANILLA}" || exit 1; say "Starting Android for the first time. This can take a few minutes."; start 600 && say "Android is ready.";;
+  start) start && notify-send -a Android -i nexos-android "Android is running" "Your Android apps are with the others in Apps.";;
+  stop) waydroid session stop;;
+  show) start && waydroid show-full-ui;;
+  install) [ -f "$2" ] || { say "File not found"; exit 1; }; start || exit $?; waydroid app install "$2";;
+  fdroid) start || exit $?; T=$(mktemp --suffix=.apk); curl -fL --progress-bar -o "$T" https://f-droid.org/F-Droid.apk && waydroid app install "$T"; R=$?; rm -f "$T"; exit $R;;
+  remove) waydroid session stop 2>/dev/null; pkexec /usr/libexec/nexos-helper android-remove; rm -f "$HOME"/.local/share/applications/waydroid.*.desktop;;
+  *) echo "usage: nexos-android status|setup|start|stop|show|install FILE|fdroid|remove"; exit 2;;
+esac

@@ -1,0 +1,2 @@
+#!/bin/sh
+nexos-fill-screen; nexos greeter; pkill -u "$(id -u)" -x labwc

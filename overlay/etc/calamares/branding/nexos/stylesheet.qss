@@ -1,0 +1,8 @@
+* { font-family: "Inter"; font-size: 13px; }
+#mainApp { background: #F5F6F9; color: #1C2028; }
+QPushButton { background: #FFFFFF; border: 1px solid #D3D8E2; border-radius: 8px; padding: 7px 16px; color: #1C2028; min-width: 70px; }
+QPushButton:hover { background: #EEF2F8; } QPushButton:disabled { color: #A7AFBF; } QPushButton:pressed { background: #E1E7F0; }
+QLineEdit, QComboBox { background: #FFFFFF; border: 1px solid #D3D8E2; border-radius: 8px; padding: 6px 9px; color: #1C2028; } QLineEdit:focus, QComboBox:focus { border: 2px solid #2F7DF6; }
+QProgressBar { border: none; background: #DCE2EC; border-radius: 4px; height: 8px; text-align: center; color: transparent; } QProgressBar::chunk { background: #2F7DF6; border-radius: 4px; }
+#sidebarApp, #sidebarApp * { font-family: "Inter"; font-size: 14px; } QDialog { background: #F5F6F9; }
+QMessageBox { background: #F5F6F9; } QLabel { font-family: "Inter"; }

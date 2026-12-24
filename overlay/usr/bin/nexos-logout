@@ -1,0 +1,3 @@
+#!/bin/sh
+waydroid session stop 2>/dev/null
+pkill -u "$(id -u)" -x wayfire; pkill -u "$(id -u)" -x labwc

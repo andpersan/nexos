@@ -1,0 +1,4 @@
+- Nexos now gets its own updates from GitHub. Look in Settings > Updates.
+- The lock screen shows your name and what to do.
+- A new "simple graphics" start option for computers where no graphics driver works.
+- Windows apps show up in Apps and have smooth text.

@@ -1,0 +1,30 @@
+# --- core
+linux-image-amd64 live-boot live-boot-initramfs-tools systemd-sysv systemd-timesyncd dbus dbus-user-session sudo locales
+keyboard-configuration console-setup tzdata ca-certificates curl less nano bash-completion kmod udev pciutils usbutils file
+unzip zip 7zip xz-utils zstd jq procps psmisc systemd-zram-generator libpam-systemd
+# --- network
+network-manager wpasupplicant iproute2 iputils-ping wireless-regdb rfkill nftables iptables
+# --- firmware
+firmware-iwlwifi firmware-realtek firmware-atheros firmware-mediatek firmware-brcm80211 firmware-amd-graphics firmware-intel-graphics
+firmware-misc-nonfree firmware-nvidia-graphics firmware-sof-signed intel-microcode amd64-microcode
+# --- graphics + sound
+xserver-xorg-core xserver-xorg-legacy xserver-xorg-video-fbdev xserver-xorg-input-libinput xinit
+libgl1-mesa-dri libegl1 libgles2 mesa-vulkan-drivers mesa-va-drivers xwayland wayfire labwc
+pipewire pipewire-pulse pipewire-alsa wireplumber alsa-ucm-conf libspa-0.2-bluetooth rtkit pulseaudio-utils bluez
+# --- desktop plumbing
+greetd polkitd pkexec mate-polkit xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-wlr xdg-utils xdg-user-dirs
+upower playerctl power-profiles-daemon brightnessctl swayidle swaylock grim slurp wl-clipboard wtype wlr-randr wlsunset libnotify-bin dconf-cli
+gsettings-desktop-schemas dconf-gsettings-backend plymouth plymouth-label libglib2.0-bin
+# --- qt for the Nexos shell and apps
+qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtquick-layouts qml6-module-qtquick-controls qml6-module-qtquick-templates
+qml6-module-qtquick-effects qml6-module-qtquick-shapes qml6-module-qtquick-dialogs qml6-module-qtqml-workerscript qml6-module-qtqml-models qml6-module-qt-labs-folderlistmodel
+qml6-module-org-kde-layershell qt6-svg-plugins qt6-wayland qt6-qpa-plugins qt6-gtk-platformtheme
+# --- fonts
+fonts-inter fonts-jetbrains-mono fonts-noto-color-emoji fonts-droid-fallback fonts-dejavu-core adwaita-icon-theme hicolor-icon-theme
+# --- apps
+firefox-esr thunar thunar-volman thunar-archive-plugin tumbler gvfs gvfs-backends gvfs-fuse file-roller foot mousepad ristretto celluloid
+# --- app compatibility
+flatpak libfuse2t64 fuse3 lxc dnsmasq-base python3 python3-gi python3-dbus gir1.2-gtk-3.0
+# --- installer
+calamares os-prober grub-efi-amd64 grub-efi-amd64-signed grub-pc-bin shim-signed efibootmgr parted dosfstools e2fsprogs btrfs-progs ntfs-3g
+squashfs-tools rsync cryptsetup cryptsetup-initramfs

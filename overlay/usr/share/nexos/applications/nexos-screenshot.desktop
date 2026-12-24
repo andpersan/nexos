@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Screenshot
+Comment=Take a picture of part of the screen
+Exec=nexos-screenshot area
+Icon=nexos-screenshot
+Categories=Utility;
+Keywords=capture;snip;

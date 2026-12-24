@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Android Apps
+Comment=Run Android apps in windows
+Exec=nexos settings android
+Icon=nexos-android
+Categories=System;
+Keywords=apk;phone;waydroid;

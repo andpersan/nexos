@@ -1,0 +1,32 @@
+#!/bin/bash
+# Is there a newer Nexos on GitHub?   nexos-updates new | notes | watch
+# This only looks. Installing is done by Settings > Updates, which checks the signature.
+U=$(sed -n 's/^URIs: *//p' /etc/apt/sources.list.d/nexos.sources 2>/dev/null)
+U=${NEXOS_UPDATE_URL:-$U}
+[ -n "$U" ] || exit 1
+get() { curl -fsSL --max-time 25 --max-filesize 200000 "$U/$1" 2>/dev/null; }
+new() {
+  local n
+  n=$(get Packages | awk '/^Package: /{p=($2=="nexos-desktop")} p&&/^Version: /{print $2; exit}')
+  [[ "$n" =~ ^[0-9][0-9.]*$ ]] || return 1
+  dpkg --compare-versions "$n" gt "$(dpkg-query -W -f='${Version}' nexos-desktop 2>/dev/null)" && echo "$n"
+  return 0
+}
+case "$1" in
+  new) new;;
+  notes) get notes.txt | tr -cd '[:print:]\n' | head -c 3000;;
+  watch) # tell the person about each new version once
+    S="$HOME/.cache/nexos/update-told"; mkdir -p "${S%/*}"; sleep "${NEXOS_UPDATE_WAIT:-120}"
+    while :; do
+      if [ "$(jq -r '.updateAlerts' "$HOME/.config/nexos/settings.json" 2>/dev/null)" != false ]; then
+        V=$(new)
+        if [ -n "$V" ] && [ "$V" != "$(cat "$S" 2>/dev/null)" ]; then
+          echo "$V" > "$S"
+          A=$(notify-send -a "Nexos" -i nexos --action=default=Open --action=open="See what's new" "Nexos $V is ready" "Open Settings to install it.")
+          [ -n "$A" ] && { nexos settings update & }
+        fi
+      fi
+      sleep 43200
+    done;;
+  *) echo "usage: nexos-updates new | notes | watch"; exit 2;;
+esac

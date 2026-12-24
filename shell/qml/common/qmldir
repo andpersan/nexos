@@ -1,0 +1,18 @@
+singleton Theme 1.0 Theme.qml
+Txt 1.0 Txt.qml
+Sym 1.0 Sym.qml
+AppIcon 1.0 AppIcon.qml
+Btn 1.0 Btn.qml
+Toggle 1.0 Toggle.qml
+Slide 1.0 Slide.qml
+Card 1.0 Card.qml
+Row_ 1.0 Row_.qml
+Field 1.0 Field.qml
+Picker 1.0 Picker.qml
+AppWindow 1.0 AppWindow.qml
+Glass 1.0 Glass.qml
+Logo 1.0 Logo.qml
+Spinner 1.0 Spinner.qml
+Bar 1.0 Bar.qml
+Scroll 1.0 Scroll.qml
+Pic 1.0 Pic.qml

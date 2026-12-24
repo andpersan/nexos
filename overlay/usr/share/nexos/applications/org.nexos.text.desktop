@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Text Editor
+Comment=Write and edit plain text
+Exec=mousepad %U
+Icon=nexos-text
+Categories=Utility;TextEditor;
+Keywords=notes;notepad;
+MimeType=text/plain;
+StartupWMClass=org.xfce.mousepad

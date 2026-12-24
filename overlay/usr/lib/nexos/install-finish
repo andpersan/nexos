@@ -1,0 +1,10 @@
+#!/bin/sh
+# Last step inside the new system
+export DEBIAN_FRONTEND=noninteractive
+U=$(getent group autologin | cut -d: -f4 | cut -d, -f1)
+[ -n "$U" ] && printf '[initial_session]\ncommand = "nexos-session"\nuser = "%s"\n' "$U" >> /etc/greetd/config.toml
+apt-get -y purge calamares >/dev/null 2>&1
+apt-get -y autoremove --purge >/dev/null 2>&1
+rm -rf /etc/calamares; apt-get clean
+plymouth-set-default-theme nexos 2>/dev/null
+exit 0

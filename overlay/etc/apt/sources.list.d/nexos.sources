@@ -1,0 +1,5 @@
+# New versions of Nexos itself. Everything else comes from Debian.
+Types: deb
+URIs: https://raw.githubusercontent.com/andpersan/nexos/updates
+Suites: /
+Signed-By: /usr/share/keyrings/nexos.gpg

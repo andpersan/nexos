@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Nexos-Dark
+Encoding=UTF-8
+[X-GNOME-Metatheme]
+GtkTheme=Nexos-Dark
+IconTheme=Nexos
+CursorTheme=Nexos

@@ -1,0 +1,5 @@
+/* Nexos touches for GTK 4 and libadwaita apps */
+windowcontrols button { min-width: 13px; min-height: 13px; padding: 0; margin: 0 1px; color: transparent; }
+windowcontrols button image { min-width: 13px; min-height: 13px; padding: 0; border-radius: 99px; background: #FF665C; box-shadow: inset 0 0 0 1px rgba(0,0,0,.14); color: transparent; -gtk-icon-size: 8px; }
+windowcontrols button.minimize image { background: #FFBD38; } windowcontrols button.maximize image { background: #33C961; }
+windowcontrols:hover button image { color: rgba(0,0,0,.6); } window:backdrop windowcontrols button image { background: #D3D7DF; }

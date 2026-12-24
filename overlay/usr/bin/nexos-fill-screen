@@ -1,0 +1,4 @@
+#!/bin/sh
+# In a plain X screen, make the desktop as big as the screen
+[ "$NEXOS_PLAIN" = 1 ] || exit 0
+S=$(tr , x < /sys/class/graphics/fb0/virtual_size); for i in 1 2 3 4 5 6; do wlr-randr --output X11-1 --custom-mode "$S" && exit; sleep .3; done

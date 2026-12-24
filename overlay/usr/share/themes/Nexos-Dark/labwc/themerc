@@ -1,0 +1,17 @@
+border.width: 1
+window.active.border.color: #454A57
+window.inactive.border.color: #3A3E49
+window.active.title.bg.color: #2B2E38
+window.inactive.title.bg.color: #23252D
+window.active.label.text.color: #EEF1F7
+window.inactive.label.text.color: #9DA4B4
+window.label.text.justify: center
+window.titlebar.padding.height: 5
+window.titlebar.padding.width: 8
+window.button.width: 21
+window.button.height: 20
+window.button.spacing: 0
+menu.items.bg.color: #2A2D36
+menu.items.text.color: #EEF1F7
+osd.bg.color: #2A2D36
+osd.label.text.color: #EEF1F7

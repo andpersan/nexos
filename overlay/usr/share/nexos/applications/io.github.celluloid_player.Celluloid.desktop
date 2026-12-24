@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Videos
+Comment=Watch videos and listen to music
+Exec=celluloid %U
+Icon=nexos-video
+Categories=AudioVideo;Player;Video;
+Keywords=movie;player;music;
+MimeType=video/mp4;video/x-matroska;video/webm;video/quicktime;audio/mpeg;audio/ogg;audio/flac;audio/x-wav;
+StartupWMClass=io.github.celluloid_player.Celluloid

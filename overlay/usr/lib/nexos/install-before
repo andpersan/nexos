@@ -1,0 +1,10 @@
+#!/bin/sh
+# Runs inside the new system right after its files are copied: remove everything that was only for the live disc
+rm -f /etc/sudoers.d/nexos-live /etc/polkit-1/rules.d/10-nexos-live.rules
+sed -i '/^\[initial_session\]/,$d' /etc/greetd/config.toml
+userdel -r nexos 2>/dev/null
+rm -f /usr/share/nexos/applications/nexos-install.desktop
+cp /usr/lib/nexos/sources.list /etc/apt/sources.list
+# Installed from "simple graphics"? Then this computer needs it from now on, too.
+grep -qw nexos.safe /proc/cmdline && printf 'GRUB_CMDLINE_LINUX="$GRUB_CMDLINE_LINUX nomodeset nexos.safe"\n' > /etc/default/grub.d/nexos-simple.cfg
+exit 0

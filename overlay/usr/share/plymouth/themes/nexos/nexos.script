@@ -1,0 +1,58 @@
+// Nexos boot screen. Plymouth calls refresh() 50 times a second; the pictures run at 25.
+Window.SetBackgroundTopColor(0.039, 0.063, 0.125);
+Window.SetBackgroundBottomColor(0.039, 0.063, 0.125);
+INTRO = 64; LOOP = 40;
+W = Window.GetWidth(); H = Window.GetHeight(); X0 = Window.GetX(); Y0 = Window.GetY();
+mode = Plymouth.GetMode();
+closing = 0; if (mode == "shutdown" || mode == "reboot") closing = 1;
+
+mark = Sprite(); mark.SetPosition(X0 + W / 2 - 200, Y0 + H / 2 - 200, 10);
+track.image = Image("track.png"); fill.image = Image("fill.png");
+track.sprite = Sprite(track.image); track.sprite.SetPosition(X0 + W / 2 - 120, Y0 + H / 2 + 150, 5); track.sprite.SetOpacity(0);
+fill.sprite = Sprite(); fill.sprite.SetPosition(X0 + W / 2 - 120, Y0 + H / 2 + 150, 6); fill.sprite.SetOpacity(0);
+frame = 0; tick = 0; shown = 0; target = 0; barOpacity = 0;
+fun setBar(p) { w = Math.Int(240 * p); if (w < 5) w = 5; if (w > 240) w = 240; fill.sprite.SetImage(fill.image.Scale(w, 5)); }
+
+fun refresh() {
+  tick++;
+  if (tick % 2 == 0) {
+    if (closing) {                     // shutting down: the mark takes itself apart
+      n = INTRO - 1 - frame;
+      if (n >= 0) { mark.SetImage(Image("i" + n + ".png")); frame++; } else mark.SetOpacity(0);
+    } else {
+      if (frame < INTRO) mark.SetImage(Image("i" + frame + ".png"));
+      else mark.SetImage(Image("l" + ((frame - INTRO) % LOOP) + ".png"));
+      frame++;
+    }
+  }
+  if (!closing) {
+    if (frame > 40 && barOpacity < 1) { barOpacity += 0.04; track.sprite.SetOpacity(barOpacity); fill.sprite.SetOpacity(barOpacity); }
+    shown += (target - shown) * 0.05; setBar(shown);
+  }
+}
+Plymouth.SetRefreshFunction(refresh);
+fun progress(time, p) { if (p > target) target = p; }
+Plymouth.SetBootProgressFunction(progress);
+
+// Password for an encrypted disk
+fun password(prompt, bullets) {
+  global.ask;
+  if (!ask) {
+    ask.text = Sprite(Image.Text("Enter your disk password", 0.9, 0.94, 1, 1, "Inter 12"));
+    ask.text.SetPosition(X0 + W / 2 - ask.text.GetImage().GetWidth() / 2, Y0 + H / 2 + 118, 20);
+    ask.box = Sprite(Image("entry.png")); ask.box.SetPosition(X0 + W / 2 - 150, Y0 + H / 2 + 150, 20);
+  }
+  ask.text.SetOpacity(1); ask.box.SetOpacity(1); track.sprite.SetOpacity(0); fill.sprite.SetOpacity(0); barOpacity = 1;
+  for (i = 0; i < 22; i++) {
+    if (!ask.dot[i]) { ask.dot[i] = Sprite(Image("dot.png")); ask.dot[i].SetPosition(X0 + W / 2 - 136 + i * 12.5, Y0 + H / 2 + 164, 21); }
+    if (i < bullets) ask.dot[i].SetOpacity(1); else ask.dot[i].SetOpacity(0);
+  }
+}
+Plymouth.SetDisplayPasswordFunction(password);
+fun normal() { global.ask; if (ask) { ask.text.SetOpacity(0); ask.box.SetOpacity(0); for (i = 0; i < 22; i++) ask.dot[i].SetOpacity(0); track.sprite.SetOpacity(1); fill.sprite.SetOpacity(1); } }
+Plymouth.SetDisplayNormalFunction(normal);
+note = Sprite();
+fun message(t) { img = Image.Text(t, 0.7, 0.78, 0.9, 1, "Inter 10"); note.SetImage(img); note.SetPosition(X0 + W / 2 - img.GetWidth() / 2, Y0 + H - 60, 20); }
+Plymouth.SetMessageFunction(message);
+fun quit() { mark.SetImage(Image("mark.png")); track.sprite.SetOpacity(0); fill.sprite.SetOpacity(0); }
+Plymouth.SetQuitFunction(quit);

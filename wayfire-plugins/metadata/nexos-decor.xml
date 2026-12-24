@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<wayfire>
+	<plugin name="nexos-decor">
+		<_short>Nexos windows</_short>
+		<_long>Title bars, rounded corners and shadows in the Nexos style.</_long>
+		<category>Effects</category>
+		<option name="font" type="string"><_short>Font</_short><default>Inter Semi-Bold 10</default></option>
+		<option name="title_height" type="int"><_short>Title bar height</_short><default>32</default></option>
+		<option name="corner_radius" type="int"><_short>Corner radius</_short><default>12</default></option>
+		<option name="shadow_radius" type="int"><_short>Shadow size</_short><default>34</default></option>
+		<option name="shadow_alpha" type="double"><_short>Shadow strength</_short><default>0.42</default></option>
+		<option name="active_color" type="color"><_short>Title bar, focused</_short><default>#F4F5F8FF</default></option>
+		<option name="inactive_color" type="color"><_short>Title bar, not focused</_short><default>#FBFBFDFF</default></option>
+		<option name="text_color" type="color"><_short>Title text</_short><default>#2A2E38FF</default></option>
+		<option name="line_color" type="color"><_short>Line under the title bar</_short><default>#00000018</default></option>
+		<option name="edge_color" type="color"><_short>Thin outline</_short><default>#00000026</default></option>
+		<option name="ignore_views" type="string"><_short>No title bar for</_short><default>none</default></option>
+		<option name="round_views" type="string"><_short>Frameless windows that still get corners and a shadow</_short><default>none</default></option>
+	</plugin>
+</wayfire>

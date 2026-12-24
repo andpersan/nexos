@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Terminal
+Comment=Type commands
+Exec=foot
+Icon=nexos-terminal
+Categories=System;TerminalEmulator;
+Keywords=console;shell;
+StartupWMClass=foot

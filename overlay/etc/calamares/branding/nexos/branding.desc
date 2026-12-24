@@ -1,0 +1,27 @@
+---
+componentName: nexos
+welcomeStyleCalamares: false
+welcomeExpandingLogo: false
+windowExpanding: normal
+windowSize: 900px,600px
+windowPlacement: center
+sidebar: widget
+navigation: widget
+strings:
+  productName: "Nexos"
+  shortProductName: "Nexos"
+  version: "@VERSION@"
+  shortVersion: "@VERSION@"
+  versionedName: "Nexos @VERSION@"
+  shortVersionedName: "Nexos @VERSION@"
+  bootloaderEntryName: "Nexos"
+images:
+  productLogo: "logo.png"
+  productIcon: "logo.png"
+style:
+  SidebarBackground: "#10182C"
+  SidebarText: "#B9C4DC"
+  SidebarTextCurrent: "#FFFFFF"
+  SidebarBackgroundCurrent: "#2F7DF6"
+slideshow: "show.qml"
+slideshowAPI: 2

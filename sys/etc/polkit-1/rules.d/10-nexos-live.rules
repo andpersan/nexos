@@ -1,0 +1,1 @@
+polkit.addRule(function(a, s) { if (s.user == "nexos" && s.local && s.active) return polkit.Result.YES; });

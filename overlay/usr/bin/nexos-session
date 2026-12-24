@@ -1,0 +1,40 @@
+#!/bin/sh
+# Starts the Nexos desktop. Picks the best graphics path and falls back if one doesn't work.
+export XDG_CURRENT_DESKTOP=Nexos XDG_SESSION_DESKTOP=nexos XDG_SESSION_TYPE=wayland
+export MOZ_ENABLE_WAYLAND=1 QT_QPA_PLATFORMTHEME=gtk3 ELECTRON_OZONE_PLATFORM_HINT=auto SDL_VIDEODRIVER=wayland,x11 _JAVA_AWT_WM_NONREPARENTING=1
+export XDG_DATA_DIRS="/usr/share/nexos:$HOME/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share"
+export XCURSOR_THEME=Nexos XCURSOR_SIZE=24 PATH="$HOME/.local/bin:$PATH"
+[ -f /etc/default/locale ] && . /etc/default/locale && export LANG LANGUAGE
+LOG="${XDG_RUNTIME_DIR:-/tmp}/nexos-session.log"; exec >"$LOG" 2>&1
+cd "$HOME" || exit 1
+nexos-labwc --check && CARD=1 || CARD=0
+VM=$(systemd-detect-virt --vm 2>/dev/null || true)
+if [ -n "$VM" ] && [ "$VM" != none ]; then export WLR_NO_HARDWARE_CURSORS=1 WLR_DRM_NO_MODIFIERS=1; fi
+# Virtual machines often start at 800x600. Pick a comfortable size unless one was chosen in Settings.
+if [ -n "$VM" ] && [ "$VM" != none ]; then
+  for c in /sys/class/drm/card*-*; do
+    [ "$(cat "$c/status" 2>/dev/null)" = connected ] || continue
+    P=$(head -1 "$c/modes"); N=${c##*/}; N=${N#card*-}
+    if [ "${P%x*}" -lt 1200 ] 2>/dev/null; then
+      for m in 1440x900 1280x800 1280x720 1280x768 1152x864 1024x768; do grep -qx "$m" "$c/modes" && { NEXOS_MODES="$NEXOS_MODES $N=$m"; break; }; done
+    fi
+  done
+  export NEXOS_MODES; echo "screen: ${NEXOS_MODES:-automatic}"
+fi
+export WLR_RENDERER_ALLOW_SOFTWARE=1 MALLOC_ARENA_MAX=2
+GPU=$(nexos probe-gl 2>/dev/null); echo "graphics: ${GPU:-none}  virtual machine: ${VM:-no}"
+case "$GPU" in ""|none|*llvmpipe*|*softpipe*) SOFT=1;; *) SOFT=0;; esac
+grep -qw nexos.safe /proc/cmdline && SAFE=1 || SAFE=0
+[ $CARD = 1 ] || { SAFE=1; echo "no graphics driver, using the plain screen"; }
+export NEXOS_GPU="$GPU" NEXOS_SOFT=$SOFT
+nexos apply "auto-lite=$SOFT"
+try() { T0=$(date +%s); "$@"; RC=$?; T=$(( $(date +%s) - T0 )); echo "$1 ended with code $RC after ${T}s"; [ $T -gt 15 ] || [ $RC -eq 0 ]; }
+if [ $SAFE = 0 ]; then
+  try wayfire -c "$HOME/.config/wayfire.ini" && exit 0
+  export LIBGL_ALWAYS_SOFTWARE=1 WLR_DRM_NO_ATOMIC=1 NEXOS_SOFT=1; nexos apply auto-lite=1
+  try wayfire -c "$HOME/.config/wayfire.ini" && exit 0
+fi
+# Safe graphics: a simpler window manager that needs no 3D at all
+export WLR_RENDERER=pixman LIBGL_ALWAYS_SOFTWARE=1 NEXOS_SOFT=1 NEXOS_FALLBACK=1; nexos apply auto-lite=1
+try nexos-labwc && exit 0
+WLR_DRM_NO_ATOMIC=1 exec nexos-labwc

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Calculator
+Comment=Do sums
+Exec=nexos calculator
+Icon=nexos-calculator
+Categories=Utility;Calculator;
+Keywords=math;
+StartupWMClass=org.nexos.calculator

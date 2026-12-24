@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Install Nexos
+Comment=Put Nexos on this computer
+Exec=nexos-install
+Icon=nexos-install
+Categories=System;
+Keywords=setup;disk;
+StartupWMClass=io.calamares.calamares

@@ -1,0 +1,15 @@
+#!/bin/sh
+# Run a Windows program or installer with Wine.   nexos-windows <file> | uninstall | settings
+export WINEDEBUG="${WINEDEBUG:--all}"
+P="${WINEPREFIX:-$HOME/.wine}"
+if [ ! -f "$P/.nexos" ]; then
+  notify-send -a "Windows Apps" -i nexos-windows "Getting ready for Windows apps" "This happens once and takes a minute." 2>/dev/null
+  WINEDLLOVERRIDES="mscoree,mshtml=" wineboot -i >/dev/null 2>&1
+  wine regedit /S /usr/share/nexos/wine.reg >/dev/null 2>&1; wineserver -w; : > "$P/.nexos"
+fi
+case "$1" in
+  uninstall) exec wine uninstaller;;
+  settings) exec winecfg;;
+  "") echo "usage: nexos-windows program.exe"; exit 2;;
+  *) exec wine start /unix "$(readlink -f "$1")";;
+esac

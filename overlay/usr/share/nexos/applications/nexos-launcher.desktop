@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Apps
+Comment=See every app
+Exec=nexos msg launcher
+Icon=nexos-launcher
+Categories=System;
+Keywords=launchpad;menu;

@@ -1,0 +1,8 @@
+#!/bin/sh
+# Login screen
+export WLR_RENDERER_ALLOW_SOFTWARE=1 XCURSOR_THEME=Nexos XDG_CACHE_HOME=/tmp/nexos-greeter-cache QT_QPA_PLATFORM=wayland XDG_CONFIG_HOME=/tmp/nexos-greeter HOME=/tmp/nexos-greeter
+mkdir -p "$HOME/labwc"; printf '<labwc_config><keyboard/></labwc_config>' > "$HOME/labwc/rc.xml"
+printf '<openbox_menu><menu id="root-menu" label=""></menu></openbox_menu>' > "$HOME/labwc/menu.xml"
+systemd-detect-virt -q --vm && export WLR_NO_HARDWARE_CURSORS=1
+nexos-labwc --check
+WLR_RENDERER=pixman exec nexos-labwc -C "$HOME/labwc" -s nexos-greeter-ui 2>/tmp/nexos-greeter.log

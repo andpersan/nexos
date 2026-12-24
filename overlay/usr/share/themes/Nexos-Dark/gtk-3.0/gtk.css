@@ -1,0 +1,48 @@
+/* Nexos theme for GTK 3 apps, layered on GTK's built-in Adwaita */
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");
+@define-color nexos_accent #2F7DF6;
+@define-color theme_bg_color #1D1F26; @define-color theme_fg_color #EEF1F7; @define-color theme_base_color #1A1C23; @define-color theme_text_color #EEF1F7;
+* { -gtk-outline-radius: 6px; }
+window, dialog, .background { background-color: #1D1F26; color: #EEF1F7; }
+.view, iconview, treeview.view, textview text, .view text { background-color: #1A1C23; color: #EEF1F7; }
+headerbar, .titlebar:not(.selection-mode) { background: #2B2E38; color: #EEF1F7; border: none; border-bottom: 1px solid rgba(0,0,0,.35); box-shadow: none; min-height: 42px; padding: 0 8px; border-radius: 12px 12px 0 0; text-shadow: none; }
+headerbar:backdrop, .titlebar:backdrop { background: #23252D; }
+.maximized headerbar, .fullscreen headerbar, .tiled headerbar { border-radius: 0; }
+headerbar .title { font-weight: 600; }
+decoration { border-radius: 12px 12px 0 0; box-shadow: 0 12px 32px rgba(0,0,0,.35), 0 0 0 1px rgba(255,255,255,.14); margin: 10px; }
+decoration:backdrop { box-shadow: 0 8px 22px rgba(0,0,0,.22), 0 0 0 1px rgba(255,255,255,.14); }
+.maximized decoration, .fullscreen decoration, .tiled decoration { border-radius: 0; box-shadow: none; }
+headerbar button.titlebutton, .titlebar button.titlebutton, .titlebar headerbar button.titlebutton { min-width: 13px; min-height: 13px; padding: 1px; margin: 0 2px; border: none; border-radius: 99px; box-shadow: none; color: transparent; -gtk-icon-shadow: none; -gtk-icon-effect: none; background: none; }
+headerbar button.titlebutton image, .titlebar button.titlebutton image, .titlebar headerbar button.titlebutton image { color: transparent; -gtk-icon-transform: scale(.55); }
+headerbar button.titlebutton:hover image, .titlebar button.titlebutton:hover image, .titlebar headerbar button.titlebutton:hover image { color: rgba(0,0,0,.6); }
+headerbar button.titlebutton.close, .titlebar button.titlebutton.close, .titlebar headerbar button.titlebutton.close, headerbar button.titlebutton.close:hover, .titlebar button.titlebutton.close:hover, .titlebar headerbar button.titlebutton.close:hover { background: radial-gradient(circle closest-side at center, #FF665C 92%, transparent) center/13px 13px no-repeat; }
+headerbar button.titlebutton.close:active, .titlebar button.titlebutton.close:active, .titlebar headerbar button.titlebutton.close:active { background: radial-gradient(circle closest-side at center, #C74F47 92%, transparent) center/13px 13px no-repeat; }
+headerbar button.titlebutton.minimize, .titlebar button.titlebutton.minimize, .titlebar headerbar button.titlebutton.minimize, headerbar button.titlebutton.minimize:hover, .titlebar button.titlebutton.minimize:hover, .titlebar headerbar button.titlebutton.minimize:hover { background: radial-gradient(circle closest-side at center, #FFBD38 92%, transparent) center/13px 13px no-repeat; }
+headerbar button.titlebutton.minimize:active, .titlebar button.titlebutton.minimize:active, .titlebar headerbar button.titlebutton.minimize:active { background: radial-gradient(circle closest-side at center, #C7932B 92%, transparent) center/13px 13px no-repeat; }
+headerbar button.titlebutton.maximize, .titlebar button.titlebutton.maximize, .titlebar headerbar button.titlebutton.maximize, headerbar button.titlebutton.maximize:hover, .titlebar button.titlebutton.maximize:hover, .titlebar headerbar button.titlebutton.maximize:hover { background: radial-gradient(circle closest-side at center, #33C961 92%, transparent) center/13px 13px no-repeat; }
+headerbar button.titlebutton.maximize:active, .titlebar button.titlebutton.maximize:active, .titlebar headerbar button.titlebutton.maximize:active { background: radial-gradient(circle closest-side at center, #289D4C 92%, transparent) center/13px 13px no-repeat; }
+headerbar button.titlebutton:backdrop:not(:hover), .titlebar button.titlebutton:backdrop:not(:hover), .titlebar headerbar button.titlebutton:backdrop:not(:hover) { background: radial-gradient(circle closest-side at center, #4A4F5C 92%, transparent) center/13px 13px no-repeat; }
+button:not(.titlebutton):not(.flat):not(.suggested-action):not(.destructive-action):not(.path-bar) { background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.14); border-radius: 8px; box-shadow: none; text-shadow: none; color: #EEF1F7; }
+button:not(.titlebutton):not(.suggested-action):not(.destructive-action):hover { background: rgba(255,255,255,.15); }
+button:checked, button:not(.titlebutton):active { background: rgba(255,255,255,.15); }
+button.flat { border-radius: 8px; }
+button.suggested-action { background: @nexos_accent; color: #fff; border: none; border-radius: 8px; box-shadow: none; text-shadow: none; }
+button.suggested-action:hover { background: shade(@nexos_accent, 1.08); }
+button.destructive-action { background: #EB4D4B; color: #fff; border: none; border-radius: 8px; box-shadow: none; text-shadow: none; }
+entry { border-radius: 8px; background: #1A1C23; border: 1px solid rgba(255,255,255,.14); box-shadow: none; color: #EEF1F7; min-height: 28px; }
+entry:focus { border-color: @nexos_accent; box-shadow: inset 0 0 0 1px @nexos_accent; }
+selection, *:selected, .view:selected, iconview:selected, treeview.view:selected, row:selected, list row:selected, textview text selection, entry selection, .view text selection, menuitem:hover { background-color: @nexos_accent; color: #fff; }
+.sidebar, .sidebar .view, placessidebar, placessidebar list, .sidebar treeview.view, .shortcuts-pane, .shortcuts-pane .view, .shortcuts-pane treeview.view { background-color: #25272F; }
+.shortcuts-pane treeview.view:selected, .sidebar treeview.view:selected { background-color: @nexos_accent; color: #fff; border-radius: 7px; }
+menu, .menu, .context-menu, popover.background { background-color: #2A2D36; border: 1px solid rgba(255,255,255,.14); border-radius: 10px; padding: 5px; }
+menuitem { border-radius: 6px; padding: 5px 10px; }
+menubar { background: #2B2E38; box-shadow: none; border-bottom: 1px solid rgba(0,0,0,.35); } menubar > menuitem { padding: 4px 9px; }
+toolbar { background: #2B2E38; border-bottom: 1px solid rgba(0,0,0,.35); }
+statusbar { font-size: 90%; color: #9DA4B4; }
+scrollbar { background: transparent; border: none; } scrollbar slider { border-radius: 99px; min-width: 6px; min-height: 6px; background: alpha(#EEF1F7, .28); border: 3px solid transparent; } scrollbar slider:hover { background: alpha(#EEF1F7, .45); }
+switch { border-radius: 99px; border: none; background: #4A4F5C; min-width: 42px; } switch:checked { background: @nexos_accent; } switch slider { border-radius: 99px; background: #fff; border: none; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+check:checked, radio:checked { background: @nexos_accent; border-color: @nexos_accent; color: #fff; } check, radio { box-shadow: none; }
+progressbar progress, scale highlight { background: @nexos_accent; border: none; border-radius: 99px; } progressbar trough, scale trough { border: none; border-radius: 99px; }
+notebook > header { background: #2B2E38; border-color: rgba(0,0,0,.35); } notebook > header tab:checked { box-shadow: inset 0 -2px @nexos_accent; }
+tooltip { border-radius: 8px; }
+infobar { border: none; }

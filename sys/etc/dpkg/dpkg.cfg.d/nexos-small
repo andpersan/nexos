@@ -1,0 +1,11 @@
+path-exclude=/usr/share/man/*
+path-exclude=/usr/share/doc/*
+path-include=/usr/share/doc/*/copyright
+path-exclude=/usr/share/info/*
+path-exclude=/usr/share/fonts/opentype/inter/InterDisplay*
+path-exclude=/usr/share/fonts/opentype/inter/Inter-Black*
+path-exclude=/usr/share/fonts/opentype/inter/Inter-Thin*
+path-exclude=/usr/share/fonts/opentype/inter/Inter-Extra*
+path-exclude=/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMonoNL*
+path-exclude=/usr/share/fonts/truetype/jetbrains-mono/*Thin*
+path-exclude=/usr/share/fonts/truetype/jetbrains-mono/*ExtraLight*

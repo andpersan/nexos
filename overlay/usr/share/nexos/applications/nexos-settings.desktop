@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Settings
+Comment=Change how Nexos looks and works
+Exec=nexos settings
+Icon=nexos-settings
+Categories=Settings;System;
+Keywords=preferences;control;
+StartupWMClass=org.nexos.settings

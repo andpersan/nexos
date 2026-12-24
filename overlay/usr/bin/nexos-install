@@ -1,0 +1,3 @@
+#!/bin/sh
+[ -d /run/live/medium ] || { notify-send -i nexos-install "Nexos is already installed" "This is for the live disc."; exit 0; }
+exec sudo -E env QT_QPA_PLATFORM=wayland QT_QUICK_CONTROLS_STYLE=Basic XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" WAYLAND_DISPLAY="$WAYLAND_DISPLAY" calamares

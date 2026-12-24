@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Store
+Comment=Get apps for Nexos
+Exec=nexos store
+Icon=nexos-store
+Categories=System;PackageManager;
+Keywords=apps;download;install;games;
+StartupWMClass=org.nexos.store

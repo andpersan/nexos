@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=calamares-install-debian
+Exec=true
+NoDisplay=true

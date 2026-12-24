@@ -1,0 +1,22 @@
+REGEDIT4
+
+[HKEY_CURRENT_USER\Control Panel\Desktop]
+"FontSmoothing"="2"
+"FontSmoothingType"=dword:00000001
+"FontSmoothingGamma"=dword:00000578
+
+[HKEY_CURRENT_USER\Software\Wine\Fonts\Replacements]
+"Tahoma"="Roboto"
+"Arial"="Arimo"
+"Helvetica"="Arimo"
+"Verdana"="Roboto"
+"Times New Roman"="Tinos"
+"Courier New"="Cousine"
+"MS Sans Serif"="Roboto"
+"Microsoft Sans Serif"="Roboto"
+"Segoe UI"="Roboto"
+"Consolas"="Cousine"
+
+[HKEY_LOCAL_MACHINE\Software\Microsoft\Windows NT\CurrentVersion\FontSubstitutes]
+"MS Shell Dlg"="Roboto"
+"MS Shell Dlg 2"="Roboto"

@@ -1,0 +1,136 @@
+"""Nexos app icons and symbols. All drawn here from simple shapes; original designs."""
+import math, os
+OUT="icons"; os.makedirs(OUT+"/apps",exist_ok=True); os.makedirs(OUT+"/sym",exist_ok=True); os.makedirs(OUT+"/places",exist_ok=True); os.makedirs(OUT+"/mimes",exist_ok=True)
+def squircle(c=256,a=226,n=5.0):
+    pts=[]
+    for i in range(96):
+        t=2*math.pi*i/96; ct,st=math.cos(t),math.sin(t)
+        pts.append((c+a*math.copysign(abs(ct)**(2/n),ct),c+a*math.copysign(abs(st)**(2/n),st)))
+    d="M%.1f %.1f"%pts[0]
+    for i in range(96):   # smooth closed Catmull-Rom
+        p0,p1,p2,p3=pts[i-1],pts[i],pts[(i+1)%96],pts[(i+2)%96]
+        d+="C%.1f %.1f %.1f %.1f %.1f %.1f"%(p1[0]+(p2[0]-p0[0])/6,p1[1]+(p2[1]-p0[1])/6,p2[0]-(p3[0]-p1[0])/6,p2[1]-(p3[1]-p1[1])/6,*p2)
+    return d+"Z"
+SQ=squircle()
+def tile(name,c1,c2,body,defs="",angle=(0,0,0,1),rim=.35):
+    x1,y1,x2,y2=angle
+    svg=f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs>
+<linearGradient id="bg" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}"><stop offset="0" stop-color="{c1}"/><stop offset="1" stop-color="{c2}"/></linearGradient>
+<linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="{rim}"/><stop offset=".5" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#000" stop-opacity=".16"/></linearGradient>
+<clipPath id="cl"><path d="{SQ}"/></clipPath>{defs}</defs>
+<path d="{SQ}" fill="#000" opacity=".10" transform="translate(0 7)"/><path d="{SQ}" fill="#000" opacity=".10" transform="translate(0 3)"/>
+<path d="{SQ}" fill="url(#bg)"/><g clip-path="url(#cl)">{body}</g><path d="{SQ}" fill="none" stroke="url(#rim)" stroke-width="5" transform="translate(256 256) scale(.989) translate(-256 -256)"/></svg>'''
+    open(f"{OUT}/apps/{name}.svg","w").write(svg)
+def lg(i,a,b,v="0,0,0,1"):
+    x1,y1,x2,y2=v.split(","); return f'<linearGradient id="{i}" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}"><stop offset="0" stop-color="{a}"/><stop offset="1" stop-color="{b}"/></linearGradient>'
+def sh(path,dy=8,o=.18): return f'<g transform="translate(0 {dy})" opacity="{o}">{path}</g>'
+# --- the Nexos mark: four linked nodes that make an N
+def mark(sw=46,r=38,node="#fff",line="#fff",lo=.82,s=1.0,cx=256,cy=256):
+    k=100*s; A,B,C,D=(cx-k,cy+k),(cx-k,cy-k),(cx+k,cy+k),(cx+k,cy-k)
+    l=f'<path d="M{A[0]} {A[1]}L{B[0]} {B[1]}L{C[0]} {C[1]}L{D[0]} {D[1]}" fill="none" stroke="{line}" stroke-opacity="{lo}" stroke-width="{sw*s}" stroke-linecap="round" stroke-linejoin="round"/>'
+    return l+"".join(f'<circle cx="{x}" cy="{y}" r="{r*s}" fill="{node}"/>' for x,y in (A,B,C,D))
+AUR='<radialGradient id="g1" cx=".15" cy=".1" r="1"><stop offset="0" stop-color="#5cf2c8"/><stop offset=".45" stop-color="#2aa9f4" stop-opacity=".9"/><stop offset="1" stop-color="#3b3fd8" stop-opacity="0"/></radialGradient>'
+tile("nexos","#2f7df6","#4b35c9",f'<rect width="512" height="512" fill="url(#g1)"/>'+sh(mark(),9,.22)+mark(),AUR)
+open("logo/nexos-mark.svg","w").write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="96 96 320 320" width="320" height="320"><defs><linearGradient id="n" gradientUnits="userSpaceOnUse" x1="130" y1="130" x2="390" y2="390"><stop offset="0" stop-color="#5cf2c8"/><stop offset=".5" stop-color="#38a8ff"/><stop offset="1" stop-color="#7a6bff"/></linearGradient></defs>{mark(node="url(#n)",line="url(#n)",lo=.62)}</svg>')
+open("logo/nexos-mark-white.svg","w").write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="96 96 320 320" width="320" height="320">{mark()}</svg>')
+# --- Files: an open tray with a card
+f='<rect x="150" y="126" width="212" height="150" rx="18" fill="#fff"/><rect x="176" y="154" width="112" height="14" rx="7" fill="#9fc4ee"/><rect x="176" y="184" width="160" height="14" rx="7" fill="#cfe0f5"/>'
+t='<path d="M104 236q0-22 22-22h66q12 0 18 10l10 16q6 10 18 10h148q22 0 22 22v104q0 24-24 24H128q-24 0-24-24z" fill="url(#t)"/>'
+tile("nexos-files","#e9f3ff","#b9d8fb",f+sh(t,-6,.12)+t+'<circle cx="256" cy="326" r="15" fill="#fff" opacity=".95"/><path d="M200 326h112" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity=".6"/>',lg("t","#4aa8ff","#1f63e0"))
+# --- Store: a parcel with a down arrow in a ring of dots
+b='<path d="M160 214h192l18 150q3 28-26 28H168q-29 0-26-28z" fill="#fff"/><path d="M206 214v-26a50 50 0 0 1 100 0v26" fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round"/>'
+tile("nexos-store","#3fd6b3","#0c8fb4",sh(b,10,.16)+b+'<path d="M256 252v82m-34-32 34 34 34-34" fill="none" stroke="url(#a)" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>',lg("a","#17b99b","#0c7fb0"))
+# --- Settings: three sliders
+def sl(y,x,c): return f'<rect x="116" y="{y-9}" width="280" height="18" rx="9" fill="#fff" opacity=".35"/><rect x="116" y="{y-9}" width="{x-116}" height="18" rx="9" fill="{c}"/><circle cx="{x}" cy="{y+5}" r="31" fill="#000" opacity=".2"/><circle cx="{x}" cy="{y}" r="31" fill="#fff"/><circle cx="{x}" cy="{y}" r="11" fill="{c}"/>'
+tile("nexos-settings","#6d7a92","#363f54",sl(166,320,"#5cf2c8")+sl(256,196,"#4fb0ff")+sl(346,280,"#ffb35c"))
+# --- Launcher: 3x3 colour dots
+cs=["#ff7a6b","#ffb84d","#ffe066","#5fe08a","#3fd6c8","#4fb0ff","#6f86ff","#a77bff","#ff7ab8"]
+tile("nexos-launcher","#fbfcff","#d5dcea","".join(f'<rect x="{128+i%3*92}" y="{128+i//3*92}" width="72" height="72" rx="22" fill="{c}"/>' for i,c in enumerate(cs)))
+# --- Terminal
+tile("nexos-terminal","#2b3245","#10141f",'<rect y="0" width="512" height="112" fill="#fff" opacity=".07"/><path d="M130 190l66 62-66 62" fill="none" stroke="#5cf2c8" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/><rect x="232" y="300" width="132" height="26" rx="13" fill="#e8eefc"/>')
+# --- Text editor
+p='<path d="M150 104h156l66 66v216q0 22-22 22H150q-22 0-22-22V126q0-22 22-22z" fill="#fff"/><path d="M306 104l66 66h-44q-22 0-22-22z" fill="#d9e2f2"/>'
+pen='<g transform="rotate(40 330 330)"><rect x="308" y="212" width="44" height="150" rx="8" fill="#ffb84d"/><rect x="308" y="212" width="44" height="26" rx="8" fill="#ff7a6b"/><path d="M308 362h44l-22 44z" fill="#ffe3b8"/><path d="M322 390h16l-8 16z" fill="#333c52"/></g>'
+tile("nexos-text","#ffd66b","#ff9a3d",sh(p,9,.14)+p+"".join(f'<rect x="164" y="{y}" width="{w}" height="14" rx="7" fill="#c3cee2"/>' for y,w in ((196,140),(230,172),(264,120),(298,90)))+sh(pen,6,.15)+pen)
+# --- Photos
+m='<circle cx="348" cy="168" r="38" fill="#fff3c2"/><path d="M40 402l130-170q16-20 32 0l78 102 40-46q14-16 28 0l132 150v40H40z" fill="#fff" opacity=".95"/><path d="M40 440l130-150q16-18 32 0l110 150z" fill="#bff3e4"/>'
+tile("nexos-photos","#5fb8ff","#7a5cf5",m)
+# --- Video
+pl='<path d="M206 170q0-22 20-11l128 78q18 11 0 22l-128 78q-20 11-20-11z" fill="#fff"/>'
+tile("nexos-video","#ff7f6b","#d5336b",'<g fill="#fff" opacity=".28">'+"".join(f'<rect x="{x}" y="{y}" width="34" height="44" rx="10"/>' for x in (62,416) for y in (96,172,248,324,400))+'</g>'+sh(pl,9,.16)+pl)
+# --- Calculator
+k="".join(f'<rect x="{138+i%4*62}" y="{236+i//4*62}" width="50" height="50" rx="16" fill="{"#ffa53d" if i%4==3 else "#eef2fa"}"/>' for i in range(12))
+tile("nexos-calculator","#56617a","#272e3e",'<rect x="138" y="116" width="236" height="92" rx="22" fill="#141926"/><path d="M286 180h60" stroke="#5cf2c8" stroke-width="16" stroke-linecap="round"/>'+k)
+# --- Activity monitor
+tile("nexos-monitor","#1f2a40","#0c1220",'<g stroke="#fff" stroke-opacity=".08" stroke-width="4">'+"".join(f'<path d="M0 {y}H512M{y} 0V512"/>' for y in range(76,512,60))+'</g><path d="M40 288h92l34-92 52 172 44-232 40 152h28l22-46 26 46h94" fill="none" stroke="url(#l)" stroke-width="22" stroke-linejoin="round" stroke-linecap="round"/>','<linearGradient id="l" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5cf2c8"/><stop offset="1" stop-color="#4fb0ff"/></linearGradient>')
+# --- Android apps (a phone with app tiles), Windows apps (a window with a gear of dots)
+ph='<rect x="166" y="92" width="180" height="328" rx="36" fill="#0f1a22"/><rect x="178" y="104" width="156" height="304" rx="26" fill="url(#s)"/><rect x="230" y="116" width="52" height="12" rx="6" fill="#0f1a22"/>'
+tile("nexos-android","#a8ec7d","#2fae6b",sh(ph,10,.16)+ph+"".join(f'<rect x="{196+i%2*66}" y="{168+i//2*66}" width="54" height="54" rx="16" fill="#fff" opacity="{.95 if i in(0,3,4) else .6}"/>' for i in range(6)),lg("s","#38c98a","#127a72"))
+wn='<rect x="104" y="136" width="304" height="240" rx="26" fill="#fff"/><path d="M104 190v-28q0-26 26-26h252q26 0 26 26v28z" fill="#2c4a86"/><circle cx="136" cy="163" r="9" fill="#ff7a6b"/><circle cx="162" cy="163" r="9" fill="#ffd04d"/><circle cx="188" cy="163" r="9" fill="#5fe08a"/>'
+tile("nexos-windows","#7fc3ff","#3d63e0",sh(wn,10,.16)+wn+'<path d="M206 244l-42 40 42 40M306 244l42 40-42 40M276 234l-40 100" fill="none" stroke="#4f7bea" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>')
+# --- Install, Screenshot, Welcome, Trash
+d1='<rect x="112" y="276" width="288" height="112" rx="28" fill="#fff"/><circle cx="352" cy="332" r="14" fill="#38c98a"/><rect x="144" y="325" width="120" height="14" rx="7" fill="#c9d5e8"/>'
+tile("nexos-install","#5a78ff","#2b2fa8",sh(d1,9,.16)+d1+'<path d="M256 104v116m-46-44 46 46 46-46" fill="none" stroke="#fff" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>')
+tile("nexos-screenshot","#ff9ac0","#b04be0",'<g fill="none" stroke="#fff" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"><path d="M136 200v-40q0-24 24-24h40M312 136h40q24 0 24 24v40M376 312v40q0 24-24 24h-40M200 376h-40q-24 0-24-24v-40"/></g><circle cx="256" cy="256" r="52" fill="#fff"/>')
+tile("nexos-welcome","#ffcf6b","#ff6b81",'<path d="M256 118l26 92 92 26q18 6 0 14l-92 26-26 92q-6 18-14 0l-26-92-92-26q-18-6 0-14l92-26 26-92q6-18 14 0z" fill="#fff"/><circle cx="376" cy="142" r="18" fill="#fff" opacity=".85"/><circle cx="142" cy="376" r="13" fill="#fff" opacity=".7"/>')
+zp='<rect x="140" y="120" width="232" height="272" rx="30" fill="#fff"/><g fill="#e0a458"><rect x="238" y="120" width="18" height="18"/><rect x="256" y="138" width="18" height="18"/><rect x="238" y="156" width="18" height="18"/><rect x="256" y="174" width="18" height="18"/><rect x="238" y="192" width="18" height="18"/><rect x="256" y="210" width="18" height="18"/></g><rect x="230" y="240" width="52" height="84" rx="16" fill="#b9732f"/><rect x="245" y="284" width="22" height="26" rx="8" fill="#fff"/>'
+tile("nexos-archive","#f2c078","#c98a3d",sh(zp,9,.15)+zp)
+def trash(name,full):
+    inner='<path d="M178 168q30-46 66-14 28-44 60-6 34-10 34 26z" fill="#eaf1fb"/><path d="M206 168q14-34 42-14 20-22 44 14z" fill="#cbd9ec"/>' if full else ''
+    open(f"{OUT}/apps/{name}.svg","w").write(f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs>{lg("b","#f6f9fe","#a9b8cf","0,0,1,0")}{lg("r","#ffffff","#c4d0e2")}</defs>
+<ellipse cx="256" cy="452" rx="128" ry="14" fill="#000" opacity=".16"/>{inner}<path d="M138 168h236l-26 258q-3 26-30 26H194q-27 0-30-26z" fill="url(#b)" fill-opacity=".9"/>
+<g stroke="#7d90ad" stroke-opacity=".45" stroke-width="13" stroke-linecap="round"><path d="M200 214l13 194M256 214v194M312 214l-13 194"/></g><rect x="120" y="148" width="272" height="34" rx="17" fill="url(#r)"/><rect x="120" y="148" width="272" height="34" rx="17" fill="none" stroke="#8598b5" stroke-opacity=".35" stroke-width="3"/></svg>''')
+trash("nexos-trash",False); trash("nexos-trash-full",True)
+# --- Folders and file types
+def folder(name,glyph="",c=("#63b8ff","#2f82ee"),bk="#2369cf"):
+    open(f"{OUT}/places/{name}.svg","w").write(f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs>{lg("f",*c)}</defs><path d="M44 132q0-34 34-34h104q16 0 26 12l20 24q8 10 24 10h182q34 0 34 34v40H44z" fill="{bk}"/>
+<rect x="68" y="168" width="376" height="90" rx="16" fill="#fff" opacity=".85"/><path d="M40 222q0-30 30-30h372q30 0 30 30l-6 166q-2 34-36 34H82q-34 0-36-34z" fill="url(#f)"/><path d="M46 214q6-20 26-20h368q20 0 26 20" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="5" stroke-linecap="round"/><g fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="20" stroke-linecap="round" stroke-linejoin="round">{glyph}</g></svg>''')
+folder("folder"); folder("folder-open")
+folder("user-home",'<path d="M196 312l60-54 60 54M212 302v58h88v-58"/>'); folder("folder-download",'<path d="M256 258v84m-36-34 36 36 36-36M212 372h88"/>')
+folder("folder-documents",'<path d="M212 268h88M212 308h88M212 348h52"/>'); folder("folder-music",'<path d="M232 350v-84l64-14v80"/><circle cx="216" cy="350" r="15"/><circle cx="280" cy="334" r="15"/>')
+folder("folder-pictures",'<rect x="196" y="258" width="120" height="96" rx="14"/><path d="M200 340l36-36 28 26 18-14 32 28"/>'); folder("folder-videos",'<path d="M232 268l62 40-62 40z"/>')
+folder("user-desktop",'<rect x="196" y="258" width="120" height="78" rx="12"/><path d="M232 366h48"/>'); folder("folder-templates",'<path d="M206 262h100v84H206zM206 300h100"/>')
+folder("folder-publicshare",'<circle cx="256" cy="282" r="22"/><path d="M208 362q0-42 48-42t48 42"/>'); folder("folder-remote",'<circle cx="256" cy="310" r="50"/><path d="M206 310h100M256 260q-34 50 0 100 34-50 0-100"/>')
+def side(name,g): open(f"{OUT}/places/{name}.svg","w").write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="512" height="512"><g fill="none" stroke="#7b93b8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{g}</g></svg>')
+side("go-home",'<path d="M4 11l8-7 8 7M6 9.500V20h12V9.500M10 20v-5.500h4V20"/>'); side("computer",'<rect x="3" y="4.500" width="18" height="12" rx="2"/><path d="M8.500 20h7M12 16.500V20"/>')
+side("document-open-recent",'<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5.200l3.500 2"/>'); side("drive-harddisk",'<rect x="3" y="7" width="18" height="10" rx="2.500"/><path d="M6.500 12h7M17.200 12h.01"/>')
+side("drive-removable-media",'<path d="M8 9V4h8v5M6.500 9h11v9a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2zM10.500 6.500h.01M13.500 6.500h.01"/>'); side("media-floppy",'<path d="M4 6a2 2 0 0 1 2-2h10l4 4v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM8 4v5h7V4M7.500 20v-6h9v6"/>')
+side("media-optical",'<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="2.200"/>')
+def doc(name,label,c,glyph=""):
+    open(f"{OUT}/mimes/{name}.svg","w").write(f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><path d="M118 40h190l96 96v312q0 24-24 24H118q-24 0-24-24V64q0-24 24-24z" fill="#000" opacity=".12" transform="translate(0 6)"/><path d="M118 40h190l96 96v312q0 24-24 24H118q-24 0-24-24V64q0-24 24-24z" fill="#fbfcff"/><path d="M308 40l96 96h-72q-24 0-24-24z" fill="#d3dcea"/>{glyph}
+<rect x="94" y="372" width="310" height="100" rx="24" fill="{c}"/><rect x="94" y="372" width="310" height="40" fill="{c}"/><text x="249" y="444" text-anchor="middle" font-family="Inter,DejaVu Sans,sans-serif" font-weight="700" font-size="54" fill="#fff">{label}</text></svg>''')
+ln=lambda c:"".join(f'<rect x="140" y="{y}" width="{w}" height="16" rx="8" fill="{c}"/>' for y,w in ((176,180),(216,218),(256,200),(296,140)))
+G='<g fill="none" stroke="{}" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">{}</g>'
+doc("text-x-generic","TXT","#8a97ad",ln("#d0d8e6")); doc("application-pdf","PDF","#e5484d",ln("#f3c9cb")); doc("text-html","WEB","#ff8a3d",G.format("#ffb98a",'<path d="M204 196l-48 48 48 48M294 196l48 48-48 48"/>'))
+doc("text-x-script","CODE","#2b3245",G.format("#7a88a6",'<path d="M156 200l48 44-48 44M232 290h90"/>')); doc("image-x-generic","IMG","#7a5cf5",'<circle cx="200" cy="200" r="28" fill="#ffd66b"/><path d="M130 330l74-84 50 54 34-34 80 64z" fill="#b9a8ff"/>')
+doc("audio-x-generic","AUDIO","#ff5c8a",G.format("#ff9ab8",'<path d="M212 300v-110l96-20v106"/><circle cx="190" cy="300" r="20"/><circle cx="286" cy="276" r="20"/>')); doc("video-x-generic","VIDEO","#d5336b",'<path d="M206 176l110 66-110 66z" fill="#f29bb8"/>')
+doc("package-x-generic","ZIP","#c98a3d",G.format("#e2bd8c",'<path d="M249 150v30M249 210v30M249 270v50"/>')); doc("application-vnd.android.package-archive","APK","#2fae6b",'<rect x="196" y="160" width="106" height="180" rx="22" fill="#a9e5c4"/>')
+doc("application-x-executable","APP","#3d63e0",G.format("#a3b7f5",'<rect x="156" y="180" width="186" height="140" rx="18"/><path d="M156 222h186"/>')); doc("x-office-document","DOC","#2f7df6",ln("#c6dbfb"))
+doc("x-office-spreadsheet","SHEET","#1f9d63",G.format("#a9dcc3",'<path d="M150 180h198v150H150zM150 230h198M150 280h198M216 180v150"/>')); doc("x-office-presentation","SLIDES","#ef7a3a",G.format("#f7c2a3",'<rect x="150" y="180" width="198" height="120" rx="12"/><path d="M249 300v36"/>'))
+doc("unknown","?","#8a97ad"); doc("font-x-generic","FONT","#56617a",G.format("#a3aec4",'<path d="M176 320l73-150 73 150M204 266h90"/>'))
+# --- one-colour symbols for the menu bar and settings (recoloured in the app)
+SYM={
+"wifi":'<path d="M3 9.5a13 13 0 0 1 18 0M6.2 13a8.4 8.4 0 0 1 11.6 0M9.3 16.3a4 4 0 0 1 5.4 0"/><circle cx="12" cy="19" r="1.1" fill="#000"/>',
+"wifi-off":'<path d="M3 9.5a13 13 0 0 1 4-2.6M11 5.8a13 13 0 0 1 10 3.7M6.2 13a8.4 8.4 0 0 1 4-2.1M9.3 16.3a4 4 0 0 1 5.4 0M4 3l16 17"/><circle cx="12" cy="19" r="1.1" fill="#000"/>',
+"ethernet":'<path d="M4 8l-3 4 3 4M20 8l3 4-3 4M8 12h.01M12 12h.01M16 12h.01"/>',
+"bluetooth":'<path d="M7 7.5l10 9-5 4.5V3l5 4.5-10 9"/>',
+"volume":'<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="#000"/><path d="M15.3 9a4.4 4.4 0 0 1 0 6M18 6.3a8.2 8.2 0 0 1 0 11.4"/>',
+"volume-low":'<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="#000"/><path d="M15.3 9a4.4 4.4 0 0 1 0 6"/>',
+"volume-mute":'<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="#000"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>',
+"mic":'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>',
+"search":'<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>',
+"control":'<rect x="3" y="5" width="18" height="6" rx="3"/><circle cx="6.2" cy="8" r="1.4" fill="#000"/><rect x="3" y="13" width="18" height="6" rx="3"/><circle cx="17.8" cy="16" r="1.4" fill="#000"/>',
+"moon":'<path d="M20 14.2A8.4 8.4 0 0 1 9.8 4a8.4 8.4 0 1 0 10.2 10.2z"/>',"sun":'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+"bell":'<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5a2.2 2.2 0 0 0 4 0"/>',"bell-off":'<path d="M8 6.5A6 6 0 0 1 18 11v4M6 11v5.5L4.5 18H16M10 20.5a2.2 2.2 0 0 0 4 0M4 3l16 18"/>',
+"lock":'<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',"power":'<path d="M12 3v8M6.6 6.6a7.6 7.6 0 1 0 10.8 0"/>',"restart":'<path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v4.5h-4.5"/>',
+"logout":'<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 8l-4 4 4 4M6 12h9"/>',"close":'<path d="M6 6l12 12M18 6L6 18"/>',"plus":'<path d="M12 5v14M5 12h14"/>',"minus":'<path d="M5 12h14"/>',"check":'<path d="M5 12.5l4.5 4.5L19 7"/>',
+"chevron-right":'<path d="M9 5l7 7-7 7"/>',"chevron-left":'<path d="M15 5l-7 7 7 7"/>',"chevron-down":'<path d="M5 9l7 7 7-7"/>',"palette":'<path d="M12 3a9 9 0 1 0 0 18c1.6 0 2-1.1 1.5-2.2-.7-1.5.2-2.8 1.8-2.8H18a3 3 0 0 0 3-3c0-5.500-4-10-9-10z"/><circle cx="7.6" cy="12" r="1" fill="#000"/><circle cx="10" cy="7.800" r="1" fill="#000"/><circle cx="14.600" cy="7.800" r="1" fill="#000"/>',
+"image":'<rect x="3" y="4.500" width="18" height="15" rx="3"/><circle cx="8.500" cy="9.500" r="1.500"/><path d="M4 17l5-4.500 3.500 3 3-2.500 5 4"/>',"dock":'<rect x="3" y="4" width="18" height="16" rx="3"/><rect x="6" y="14" width="12" height="3.500" rx="1.500" fill="#000"/>',
+"sparkle":'<path d="M12 3l1.900 7.100L21 12l-7.100 1.900L12 21l-1.900-7.100L3 12l7.100-1.900z"/>',"display":'<rect x="3" y="4" width="18" height="12.500" rx="2.500"/><path d="M8.500 20.500h7M12 16.500v4"/>',"keyboard":'<rect x="2.500" y="6" width="19" height="12" rx="2.500"/><path d="M6 10h.01M9 10h.01M12 10h.01M15 10h.01M18 10h.01M8 14h8"/>',
+"mouse":'<rect x="6.500" y="3" width="11" height="18" rx="5.500"/><path d="M12 7v3"/>',"battery":'<rect x="2.500" y="7.500" width="17" height="9" rx="2.500"/><path d="M22 10.500v3"/>',"info":'<circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.500h.01"/>',"update":'<path d="M20 12a8 8 0 0 1-14.200 5M4 12A8 8 0 0 1 18.200 7M18.500 3v4.500H14M5.500 21v-4.500H10"/>',
+"phone":'<rect x="6.500" y="2.500" width="11" height="19" rx="2.800"/><path d="M10.500 18.500h3"/>',"window":'<rect x="3" y="4.500" width="18" height="15" rx="3"/><path d="M3 9.500h18"/>',"globe":'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-5 5.500-5 12.500 0 18 5-5.500 5-12.500 0-18"/>',"clock":'<circle cx="12" cy="12" r="9"/><path d="M12 7v5.200l3.500 2"/>',
+"star":'<path d="M12 3.500l2.600 5.500 6 .800-4.400 4.200 1.100 6-5.300-2.900L6.700 20l1.100-6-4.400-4.200 6-.800z"/>',"download":'<path d="M12 4v11m-4.500-4L12 15.500 16.500 11M5 20h14"/>',"game":'<rect x="2.500" y="7" width="19" height="11" rx="5.500"/><path d="M8 10.500v4M6 12.500h4M15.500 11.500h.01M17.500 13.500h.01"/>',"chat":'<path d="M4 6.500A2.500 2.500 0 0 1 6.500 4h11A2.500 2.500 0 0 1 20 6.500v7a2.500 2.500 0 0 1-2.500 2.500H11l-4.500 4v-4A2.500 2.500 0 0 1 4 13.500z"/>',
+"music":'<path d="M9 18V6l10-2v11.500"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="15.500" r="2.500"/>',"code":'<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>',"book":'<path d="M4 5.500A2.500 2.500 0 0 1 6.500 3H20v15H6.500A2.500 2.500 0 0 0 4 20.500zM4 20.500A2.500 2.500 0 0 0 6.500 21H20v-3"/>',"brush":'<path d="M20 4c-5 2-9 6-11 9l2.500 2.500C15 13 18 9 20 4zM8 14c-2.500 0-3.500 2-3.500 4 0 1-.8 1.800-1.500 2 4 1 7.500-.500 7.500-3.500"/>',
+"play":'<path d="M7 4.500l12 7.500-12 7.500z" fill="#000"/>',"pause":'<path d="M8 5v14M16 5v14"/>',"next":'<path d="M5 5l9 7-9 7z" fill="#000"/><path d="M18 5v14"/>',"prev":'<path d="M19 5l-9 7 9 7z" fill="#000"/><path d="M6 5v14"/>',"user":'<circle cx="12" cy="8" r="4"/><path d="M4.500 20.500c0-4 3-6.500 7.500-6.500s7.500 2.500 7.500 6.500"/>',"gauge":'<path d="M4.500 18a9 9 0 1 1 15 0M12 14l4-5"/>',"trash":'<path d="M4 6.500h16M9 6.500V4h6v2.500M6 6.500l1 14h10l1-14"/>',"folder":'<path d="M3 7a2 2 0 0 1 2-2h4l2 2.500h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',"cursor":'<path d="M5 3l14 8.500-6.300 1.200L9.500 19z"/>',"grid":'<rect x="4" y="4" width="6.500" height="6.500" rx="1.800"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.800"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.800"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.800"/>'}
+for n,b in SYM.items(): open(f"{OUT}/sym/{n}.svg","w").write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><g fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{b}</g></svg>')
+print(len(os.listdir(OUT+"/apps")),"apps",len(SYM),"symbols")

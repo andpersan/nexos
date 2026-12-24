@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Welcome
+Comment=A short tour of Nexos
+Exec=nexos welcome
+Icon=nexos-welcome
+Categories=System;
+Keywords=tour;help;setup;
+StartupWMClass=org.nexos.welcome
