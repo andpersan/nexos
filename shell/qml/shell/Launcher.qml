@@ -25,7 +25,7 @@ Window {
     MouseArea { anchors.fill: parent; onClicked: w.shell.launcher = false; onWheel: e => { const n = pages.currentIndex + (e.angleDelta.y + e.angleDelta.x < 0 ? 1 : -1); if (n >= 0 && n < pages.count && !wheelT.running) { pages.currentIndex = n; wheelT.restart() } } Timer { id: wheelT; interval: 260 } }
     Item {
         anchors.fill: parent; opacity: w.on; scale: 1.14 - .14 * w.on
-        TextField { id: q; width: 280; height: 34; anchors.horizontalCenter: parent.horizontalCenter; y: 52; color: "#FFFFFF"; font.family: "Inter"; font.pixelSize: 14; placeholderText: "Search apps"; placeholderTextColor: "#B3FFFFFF"; leftPadding: 36; verticalAlignment: TextInput.AlignVCenter
+        TextField { id: q; width: 280; height: 34; anchors.horizontalCenter: parent.horizontalCenter; y: 52; color: "#FFFFFF"; font.family: Theme.font; font.pixelSize: 14; placeholderText: "Search apps"; placeholderTextColor: "#B3FFFFFF"; leftPadding: 36; verticalAlignment: TextInput.AlignVCenter
             background: Rectangle { radius: 10; color: "#2EFFFFFF"; border.width: 1; border.color: "#33FFFFFF"; Sym { name: "search"; s: 16; x: 11; anchors.verticalCenter: parent.verticalCenter; color: "#D9FFFFFF" } }
             Keys.onEscapePressed: { if (text) text = ""; else w.shell.launcher = false }
             Keys.onReturnPressed: if (w.apps.length) { w.shell.launcher = false; w.shell.start(w.apps[0].id) }
@@ -38,7 +38,7 @@ Window {
                     Repeater { model: w.apps.slice(pg.index * w.per, (pg.index + 1) * w.per)
                         Item { id: a; required property var modelData; required property int index; width: parent.cw; height: parent.ch
                             AppIcon { id: ai; s: 74; anchors.horizontalCenter: parent.horizontalCenter; y: 10; icon: a.modelData.icon; scale: am.pressed ? .9 : am.containsMouse ? 1.06 : 1; Behavior on scale { NumberAnimation { duration: 120 } } }
-                            Text { anchors.top: ai.bottom; anchors.topMargin: 9; width: parent.width - 12; x: 6; horizontalAlignment: Text.AlignHCenter; text: a.modelData.name; color: "#FFFFFF"; font.family: "Inter"; font.pixelSize: 13; font.weight: Font.Medium; elide: Text.ElideRight; style: Text.Raised; styleColor: "#59000000" }
+                            Text { anchors.top: ai.bottom; anchors.topMargin: 9; width: parent.width - 12; x: 6; horizontalAlignment: Text.AlignHCenter; text: a.modelData.name; color: "#FFFFFF"; font.family: Theme.font; font.pixelSize: 13; font.weight: Font.Medium; elide: Text.ElideRight; style: Text.Raised; styleColor: "#59000000" }
                             Rectangle { visible: a.modelData.kind !== "App"; anchors.right: ai.right; anchors.bottom: ai.bottom; anchors.margins: -3; width: 24; height: 24; radius: 12; color: a.modelData.kind === "Android" ? "#2FAE6B" : "#3D63E0"; border.width: 2; border.color: "#FFFFFF"; Sym { anchors.centerIn: parent; name: a.modelData.kind === "Android" ? "phone" : "window"; s: 13; color: "#FFFFFF" } }
                             MouseArea { id: am; anchors.fill: parent; anchors.margins: 8; hoverEnabled: true; acceptedButtons: Qt.LeftButton | Qt.RightButton
                                 onClicked: e => { if (e.button === Qt.RightButton) { ctx.app = a.modelData; ctx.popup(a, e.x, e.y); return } w.shell.launcher = false; w.shell.start(a.modelData.id) } } } } }

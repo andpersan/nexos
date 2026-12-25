@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=Activity
-Comment=See what's running and stop apps that are stuck
+Name=Task Manager
+Comment=See what's running, stop stuck apps and choose what starts by itself
 Exec=nexos monitor
 Icon=nexos-monitor
 Categories=System;Monitor;
-Keywords=task manager;process;memory;cpu;force quit;
+Keywords=activity;task manager;startup;performance;end task;process;memory;cpu;force quit;
 StartupWMClass=org.nexos.monitor

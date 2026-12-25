@@ -11,6 +11,7 @@ if [ ! -d /run/live/medium ]; then
 fi
 [ -d /run/live/medium ] || nexos-updates watch &
 (sleep 40; nexos-lock prepare) &
+(sleep 6; nexos autostart) &   # apps chosen in Task Manager > Startup apps
 mkdir -p "$HOME/Desktop"
 # The desktop counts as up once the shell has stayed alive for a moment
 (sleep 5; pgrep -u "$(id -u)" -f "^nexos shell" >/dev/null && : > "$XDG_RUNTIME_DIR/nexos-up" && rm -f /tmp/nexos-desktop-error) &

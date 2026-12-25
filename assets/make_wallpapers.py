@@ -15,7 +15,7 @@ def ramp(t,stops):
 def save(img,name):
     img=np.clip(img,0,1); im=Image.fromarray((img*255).astype(np.uint8)).resize((W,H),Image.BICUBIC)
     a=np.asarray(im).astype(np.float32); a+=rng.normal(0,1.1,a.shape[:2])[...,None]   # fine grain hides banding
-    Image.fromarray(np.clip(a,0,255).astype(np.uint8)).save(name+".jpg",quality=90,subsampling=0)
+    Image.fromarray(np.clip(a,0,255).astype(np.uint8)).save(name+".jpg",quality=88,subsampling=0)
     print(name)
 def ribbons(name,sky,pal,shade,glow,seed,n=7):
     r=np.random.default_rng(seed); img=ramp(v*0.9+u*0.25,sky)
@@ -83,3 +83,40 @@ def nexus():
     base=ov.resize((w,h),Image.LANCZOS); g=np.asarray(base.filter(ImageFilter.GaussianBlur(14))).astype(np.float32)/255; l=np.asarray(base).astype(np.float32)/255
     img+=(l*.55+g*1.5)[...,None]*np.array([.62,.9,1],np.float32); save(img,"Nexus")
 if not only or 'nexus' in only: nexus()
+# ---- 1.3
+if not only or "more" in only:
+  ribbons("Candy",[(0,"#ffe3f1"),(.5,"#ffc9e3"),(1,"#e9c6ff")],
+ [[(0,"#ffd9ec"),(.4,"#ff94c2"),(1,"#c94fb0")],[(0,"#fff1d6"),(.4,"#ffc59e"),(1,"#f2749a")],[(0,"#e6dcff"),(.45,"#b39af9"),(1,"#7a52d6")],[(0,"#d8f4ff"),(.45,"#8fd0fb"),(1,"#7a7bea")]],.16,.10,23)
+  ribbons("Ocean",[(0,"#e3f7fb"),(.5,"#b5e6f2"),(1,"#7cc7e4")],
+ [[(0,"#d5fbf4"),(.4,"#66d6d0"),(1,"#13809f")],[(0,"#c9efff"),(.45,"#4fb4e2"),(1,"#145c9e")],[(0,"#e9fdfb"),(.4,"#8fe3dc"),(1,"#1c93a8")],[(0,"#bfe6fb"),(.5,"#3f93cf"),(1,"#123f7d")]],.18,.11,31,8)
+  ribbons("Mono",[(0,"#0d0e11"),(.5,"#15171b"),(1,"#1d2025")],
+ [[(0,"#4a4e57"),(.35,"#26292f"),(1,"#0f1013")],[(0,"#383c44"),(.4,"#1d2025"),(1,"#0b0c0e")],[(0,"#5a5f69"),(.3,"#2c3037"),(1,"#121418")]],.5,.06,41,8)
+def noise1(x,seed,octs=6,base=2.0):
+    r=np.random.default_rng(seed); y=np.zeros_like(x); a=1.0; f=base
+    for _ in range(octs):
+        k=r.uniform(-1,1,int(f)+3); p=x*f; i=np.clip(p.astype(int),0,len(k)-2); t=p-i; t=t*t*(3-2*t); y+=a*(k[i]*(1-t)+k[i+1]*t); a*=.5; f*=2.05
+    return y
+# Sunset: a low sun behind ranges of hills, each one closer and darker
+def sunset():
+    img=ramp(v*1.18,[(0,"#2b2358"),(.32,"#7b3a78"),(.58,"#e4636b"),(.8,"#ffa765"),(1,"#ffd98c")])
+    s=np.hypot((u-.36)*w/h,(v-.565)); img+=(np.exp(-(s/.34)**2)*.42)[...,None]*hexc("#ffcf8a"); m=np.clip((.085-s)*h/1.5+.5,0,1)[...,None]; img=img*(1-m)+hexc("#fff0c4")*m
+    cl=np.clip(noise1((u+v*.6)/1.7,5,5,5)*np.exp(-((v-.33)/.13)**2),0,1)[...,None]; img=img*(1-cl*.28)+hexc("#ffb49a")*cl*.28
+    P=["#c9576d","#9d4270","#6f3069","#46235a","#271746","#120d2b"]
+    for i,c in enumerate(P):
+        b=.60+.068*i; r=b-.075*(1-.35*i/5)*noise1(u,60+i,7,2.4+i*.8)*.55; d=v-r; mm=np.clip(d*h/1.2+.5,0,1)[...,None]
+        t=np.clip(d/.16,0,1)[...,None]; near=hexc(c); nxt=hexc(P[min(i+1,5)]); mist=np.exp(-((u-.36)/.35)**2)[...,None]*(1-i/5)*.30
+        col=near*(1-.25*t)+nxt*.25*t; col=col*(1-mist*(1-t*.4))+hexc("#ff9d74")*mist*(1-t*.4); img=img*(1-mm)+col*mm
+    save(img,"Sunset")
+# Forest: ridges of pines fading into the mist
+def forest():
+    img=ramp(v,[(0,"#0b2a2c"),(.35,"#1f5a55"),(.62,"#6fa892"),(1,"#cfe3c8")]); s=np.hypot((u-.68)*w/h,v-.36); img+=(np.exp(-(s/.40)**2)*.30)[...,None]*hexc("#f4f3c2")
+    P=["#74a694","#4c8778","#2f6b60","#1b4f49","#0f3634","#071f21","#031214"]; x=np.arange(w)/w
+    for i,c in enumerate(P):
+        ridge=.40+.085*i-.05*noise1(x,90+i,4,2.2+i*.4)*.6; r=np.random.default_rng(200+i); top=ridge.copy(); hgt=.018+.0135*i; n=int(260/(1+i*.42))+26
+        for cx in r.uniform(-.02,1.02,n):   # trees: a spire with ragged edges
+            H=hgt*r.uniform(.55,1.25); W_=H*h/w*r.uniform(.20,.27); a=max(0,int((cx-W_)*w)); b=min(w,int((cx+W_)*w)+1)
+            if b<=a: continue
+            q=np.abs(x[a:b]-cx)/W_; saw=.16*np.abs(((q*(3+i*.35))%1)-.5); base=ridge[min(w-1,max(0,int(cx*w)))]; top[a:b]=np.minimum(top[a:b],base+.012-H*np.clip(1-q-saw,0,1)**1.05)
+        d=v-top[None,:]; mm=np.clip(d*h/1.1+.5,0,1)[...,None]; t=np.clip((v-ridge[None,:]+.03)/.20,0,1)[...,None]; fog=(1-i/6.4)*.62; col=hexc(c)*(1-t*fog)+hexc("#c4dcc6")*t*fog; img=img*(1-mm)+col*mm
+    save(img,"Forest")
+if not only or "more" in only: sunset(); forest()

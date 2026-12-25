@@ -35,6 +35,8 @@ struct style_t
     wf::option_wrapper_t<int> radius{"nexos-decor/corner_radius"};
     wf::option_wrapper_t<int> shadow{"nexos-decor/shadow_radius"};
     wf::option_wrapper_t<double> shadow_alpha{"nexos-decor/shadow_alpha"};
+    wf::option_wrapper_t<bool> right{"nexos-decor/buttons_right"};
+    wf::option_wrapper_t<std::string> look{"nexos-decor/buttons_style"}; // color, gray or symbols
     wf::option_wrapper_t<wf::color_t> active{"nexos-decor/active_color"};
     wf::option_wrapper_t<wf::color_t> inactive{"nexos-decor/inactive_color"};
     wf::option_wrapper_t<wf::color_t> text{"nexos-decor/text_color"};
@@ -261,13 +263,20 @@ class title_node_t : public wf::scene::node_t, public wf::pointer_interaction_t,
         return v && v->parent;
     }
 
+    // Middle of a button. On the right the order is the one people know from Windows: minimize, zoom, close.
+    double button_x(int i, double width) const
+    {
+        static const int place[3] = {0, 2, 1};
+        return style->right ? width - BX0 - BDIA / 2.0 - place[i] * BSTEP : BX0 + BDIA / 2.0 + i * BSTEP;
+    }
+
     btn_t button_at(wf::pointf_t p) const
     {
         double cy = title_h() / 2.0;
         for (int i = 0; i < 3; i++)
         {
             if (dialog() && (i != CLOSE)) { continue; }
-            double cx = BX0 + BDIA / 2.0 + i * BSTEP;
+            double cx = button_x(i, size.width);
             if (std::hypot(p.x - cx, p.y - cy) <= BDIA / 2.0 + 3.5) { return (btn_t)i; }
         }
 
@@ -322,7 +331,7 @@ class title_node_t : public wf::scene::node_t, public wf::pointer_interaction_t,
         int w = size.width * scale, h = title_h() * scale;
         std::string key = std::to_string(w) + "x" + std::to_string(h) + (v->activated ? "a" : "i") +
             (hover_btns ? "h" : "-") + std::to_string(pressed) + (dialog() ? "d" : "w") + (std::string)style->font +
-            std::to_string(((wf::color_t)style->active).r) + std::to_string(((wf::color_t)style->text).r) + v->get_title();
+            (style->right ? "R" : "L") + (std::string)style->look + std::to_string(((wf::color_t)style->active).r) + std::to_string(((wf::color_t)style->text).r) + v->get_title();
         if ((key == drawn_key) || (w <= 0) || (h <= 0)) { return; }
         drawn_key = key;
 
@@ -340,13 +349,32 @@ class title_node_t : public wf::scene::node_t, public wf::pointer_interaction_t,
 
         static const double col[3][3] = {{1.00, 0.40, 0.36}, {1.00, 0.74, 0.22}, {0.20, 0.79, 0.38}};
         wf::color_t tc = style->text;
+        const std::string look = style->look;
+        const bool symbols = look == "symbols", gray = look == "gray";
         for (int i = 0; i < 3; i++)
         {
-            const double cx = BX0 + BDIA / 2.0 + i * BSTEP, cy = H / 2.0;
+            const double cx = button_x(i, W), cy = H / 2.0;
             const bool off  = dialog() && (i != CLOSE);
             const bool lit  = (v->activated || hover_btns) && !off;
+            cairo_new_path(cr);
+            if (symbols)
+            {
+                if (off) { continue; }
+                if ((pressed == i) || hover_btns)
+                {
+                    cairo_arc(cr, cx, cy, BDIA / 2.0 + 2.5, 0, 2 * M_PI);
+                    cairo_set_source_rgba(cr, tc.r, tc.g, tc.b, pressed == i ? 0.24 : 0.10);
+                    cairo_fill(cr);
+                }
+            } else
+            {
             cairo_arc(cr, cx, cy, BDIA / 2.0, 0, 2 * M_PI);
-            if (lit)
+            if (lit && gray)
+            {
+                cairo_set_source_rgba(cr, tc.r, tc.g, tc.b, pressed == i ? 0.60 : 0.38);
+                cairo_fill_preserve(cr);
+                cairo_set_source_rgba(cr, 0, 0, 0, 0.05);
+            } else if (lit)
             {
                 double k = pressed == i ? 0.78 : 1.0;
                 cairo_set_source_rgb(cr, col[i][0] * k, col[i][1] * k, col[i][2] * k);
@@ -361,12 +389,14 @@ class title_node_t : public wf::scene::node_t, public wf::pointer_interaction_t,
 
             cairo_set_line_width(cr, 0.8);
             cairo_stroke(cr);
-            if (hover_btns && !off)
+            }
+
+            if ((hover_btns || symbols) && !off)
             {
-                cairo_set_source_rgba(cr, 0, 0, 0, 0.58);
-                cairo_set_line_width(cr, 1.5);
+                if (symbols) { cairo_set_source_rgba(cr, tc.r, tc.g, tc.b, v->activated || hover_btns ? 0.85 : 0.38); } else { cairo_set_source_rgba(cr, 0, 0, 0, 0.58); }
+                cairo_set_line_width(cr, symbols ? 1.3 : 1.5);
                 cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
-                const double r = 2.5;
+                const double r = symbols ? 3.6 : 2.5;
                 if (i == CLOSE)
                 {
                     cairo_move_to(cr, cx - r, cy - r); cairo_line_to(cr, cx + r, cy + r);

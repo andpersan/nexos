@@ -1,15 +1,21 @@
 #pragma once
 #include <QDateTime>
+#include <QFileSystemWatcher>
 #include <QJSValue>
 #include <QObject>
 #include <QProcess>
 #include <QQuickWindow>
 #include <QTimer>
 #include <QVariant>
+// The environment as it was before this program changed it, for the programs it starts
+QProcessEnvironment cleanEnv();
+bool detach(const QStringList &cmd, const QString &dir = {});
 // Small helpers QML can't do on its own, plus live system status.
 class Sys : public QObject {
     Q_OBJECT
     Q_PROPERTY(QDateTime now READ now NOTIFY tick)
+    Q_PROPERTY(bool everySecond MEMBER m_fine WRITE setEverySecond)
+    Q_PROPERTY(bool trashFull READ trashFull NOTIFY trash)
     Q_PROPERTY(bool live READ live CONSTANT)
     Q_PROPERTY(QString home READ home CONSTANT)
     Q_PROPERTY(QString user READ user CONSTANT)
@@ -25,6 +31,8 @@ class Sys : public QObject {
 public:
     explicit Sys(bool status, QObject *parent = nullptr);
     QDateTime now() const { return QDateTime::currentDateTime(); }
+    void setEverySecond(bool on) { if (on != m_fine) { m_fine = on; clock(); } }
+    bool trashFull() const { return m_trash; }
     bool live() const;
     QString home() const;
     QString user() const { return qEnvironmentVariable("USER", "user"); }
@@ -53,6 +61,10 @@ public:
     Q_INVOKABLE void setBrightness(int v);
     Q_INVOKABLE void sound(const QString &name) const;
     Q_INVOKABLE void refreshNet();
+    Q_INVOKABLE QString accentOf(const QString &wallpaper) const;  // the color a wallpaper is remembered by
+    Q_INVOKABLE double lightTop(const QString &wallpaper) const;    // how bright it is behind the menu bar, 0..1
+    Q_INVOKABLE QString fitAccent(const QString &color) const;      // dark enough for white text on it
+    Q_INVOKABLE QStringList fonts() const;
     Q_INVOKABLE void copy(const QString &text) const;
     Q_INVOKABLE QString fmt(const QDateTime &d, const QString &f) const;
 signals:
@@ -61,15 +73,21 @@ signals:
     void audio();
     void network();
     void light();
+    void trash();
     void message(const QString &text);
 public:
     void emitMessage(const QString &t) { emit message(t); }
+private slots:
+    void netChanged() { if (!m_netLater.isActive()) m_netLater.start(); }
 private:
+    void clock();
+    void pollTrash();
     void pollPower();
     void pollAudio();
     void pollLight();
-    bool m_hasBat = false, m_chg = false, m_mute = false;
+    bool m_fine = false, m_trash = false, m_hasBat = false, m_chg = false, m_mute = false;
     int m_bat = 100, m_vol = 0, m_light = 100;
     QVariantMap m_net;
     QTimer m_clock, m_slow, m_audioLater, m_netLater;
+    QFileSystemWatcher m_trashWatch;
 };

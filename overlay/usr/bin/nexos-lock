@@ -3,19 +3,19 @@
 T=6; if [ "$1" = prepare ]; then P=1; T=120; else P=; pgrep -u "$(id -u)" -x swaylock >/dev/null && exit 0; fi
 C="$HOME/.config/nexos/settings.json"; D=$(jq -r '.dark' "$C" 2>/dev/null); A=$(jq -r '.accent' "$C" 2>/dev/null | tr -d '#'); W=$(jq -r '.wallpaper' "$C" 2>/dev/null)
 [ "$D" = true ] && W=$(jq -r 'if .wallpaperAuto then .wallpaperDark else .wallpaper end' "$C")
-[ -f "$W" ] || W="/usr/share/backgrounds/nexos/Flow Dark.jpg"; : "${A:=2F7DF6}"
+B=$W; [ -f "$B" ] || B="/usr/share/backgrounds/nexos/Flow Dark.jpg"; case "$W" in \#*) ;; *) W=$B;; esac; : "${A:=2F7DF6}"   # a wallpaper can also be a plain color
 # One picture per screen, with your name and a hint on it. They're kept, so this only takes time once per wallpaper.
 K="$HOME/.cache/nexos"; mkdir -p "$K"; set --
 for o in $(wlr-randr --json 2>/dev/null | jq -r '.[] | select(.enabled) | . as $o | (.modes[] | select(.current)) | [$o.name, (if ($o.transform | test("90|270")) then "\(.height)|\(.width)" else "\(.width)|\(.height)" end), ($o.scale // 1)] | join("|")'); do
   IFS='|' read -r N X Y S <<Q
 $o
 Q
-  I="$K/lock-$(printf '%s' "$W|$X|$Y|$S|$(stat -c %Y "$W")" | md5sum | cut -c1-12).jpg"
+  I="$K/lock-$(printf '%s' "$W|$X|$Y|$S|$(stat -c %Y "$B")" | md5sum | cut -c1-12).jpg"
   [ -s "$I" ] || { find "$K" -name "lock-*.jpg" -mtime +30 -delete; timeout $T nexos lockimage "$W" "$I" "$X" "$Y" "$S"; }
   [ -s "$I" ] && set -- "$@" --image "$N:$I"
 done
 [ -n "$P" ] && exit 0
-exec swaylock -f -e -K --image "$W" "$@" --scaling fill --font "Inter" --font-size 22 --indicator-radius 78 --indicator-thickness 7 --indicator-idle-visible \
+exec swaylock -f -e -K --image "$B" "$@" --scaling fill --font "Inter" --font-size 22 --indicator-radius 78 --indicator-thickness 7 --indicator-idle-visible \
   --inside-color 0A1020B0 --ring-color FFFFFF55 --line-color 00000000 --separator-color 00000000 --text-color FFFFFF --key-hl-color "$A" --bs-hl-color FF665C \
   --inside-ver-color 0A1020B0 --ring-ver-color "$A" --line-ver-color 00000000 --text-ver-color FFFFFF --inside-wrong-color 0A1020B0 --ring-wrong-color FF665C --line-wrong-color 00000000 --text-wrong-color FFFFFF \
   --inside-clear-color 0A1020B0 --ring-clear-color FFFFFF88 --line-clear-color 00000000 --text-clear-color FFFFFF

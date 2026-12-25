@@ -9,6 +9,8 @@
 		<option name="corner_radius" type="int"><_short>Corner radius</_short><default>12</default></option>
 		<option name="shadow_radius" type="int"><_short>Shadow size</_short><default>34</default></option>
 		<option name="shadow_alpha" type="double"><_short>Shadow strength</_short><default>0.42</default></option>
+		<option name="buttons_right" type="bool"><_short>Buttons on the right</_short><default>false</default></option>
+		<option name="buttons_style" type="string"><_short>Buttons: color, gray or symbols</_short><default>color</default></option>
 		<option name="active_color" type="color"><_short>Title bar, focused</_short><default>#F4F5F8FF</default></option>
 		<option name="inactive_color" type="color"><_short>Title bar, not focused</_short><default>#FBFBFDFF</default></option>
 		<option name="text_color" type="color"><_short>Title text</_short><default>#2A2E38FF</default></option>

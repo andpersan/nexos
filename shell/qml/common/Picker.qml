@@ -12,7 +12,7 @@ Rectangle {
     Sym { name: "chevron-down"; s: 12; anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter; color: Theme.sub }
     MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; onClicked: pop.open() }
     Popup {
-        id: pop; width: Math.max(p.width, 190); y: p.height + 4; padding: 5; height: Math.min(300, lv.contentHeight + 10)
+        id: pop; width: Math.max(p.width, 190); y: p.height + 4; padding: 5; margins: 8; height: Math.min(300, lv.contentHeight + 10)
         x: p.width - width
         enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 110 } NumberAnimation { property: "scale"; from: 0.95; to: 1; duration: 140; easing.type: Easing.OutCubic } }
         exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: 90 } }

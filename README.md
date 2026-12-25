@@ -12,6 +12,10 @@ A light Linux system with a Mac-style desktop. It runs Linux apps, Android apps 
 
 More help is in [README.txt](release/README.txt).
 
+## Make it yours
+
+Pick a look in **Settings > Appearance** to change the whole desktop at once, or change each part yourself: dock, menu bar, windows, colors, wallpapers, widgets and screen corners. **Ctrl + Shift + Esc** opens the Task Manager.
+
 ## Updates
 
 Nexos looks for new versions here and tells you when there's one. Install it in **Settings > Updates**. Every update is signed, and Nexos refuses anything that isn't.

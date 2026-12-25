@@ -1,10 +1,13 @@
 #include "apps.h"
+#include "sys.h"
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
 #include <QLocale>
 #include <QProcess>
+#include <QRandomGenerator>
 #include <QRegularExpression>
+#include <QSaveFile>
 #include <QStandardPaths>
 #include <algorithm>
 static QStringList dirs()
@@ -23,11 +26,11 @@ Apps::Apps(QObject *parent) : QObject(parent)
     QDir().mkpath(QDir::homePath() + "/.local/share/applications");
     scan();
 }
-static QVariantMap parse(const QString &path, const QString &id)
+static QHash<QString, QString> entry(const QString &path)
 {
     QFile f(path);
-    if (!f.open(QFile::ReadOnly)) return {};
     QHash<QString, QString> kv;
+    if (!f.open(QFile::ReadOnly)) return kv;
     bool in = false;
     for (const auto &raw : QString::fromUtf8(f.readAll()).split('\n')) {
         QString l = raw.trimmed();
@@ -35,10 +38,16 @@ static QVariantMap parse(const QString &path, const QString &id)
         int e = l.indexOf('=');
         if (in && e > 0 && !l.startsWith('#')) kv[l.left(e).trimmed()] = l.mid(e + 1).trimmed();
     }
+    return kv;
+}
+static QVariantMap parse(const QString &path, const QString &id)
+{
+    const auto kv = entry(path);
+    if (kv.isEmpty()) return {};
     if (kv.value("Type", "Application") != "Application" || kv.value("Hidden") == "true") return {};
-    if (kv.contains("TryExec") && QStandardPaths::findExecutable(kv["TryExec"]).isEmpty() && !QFile::exists(kv["TryExec"])) return {};
+    if (kv.contains("TryExec") && QStandardPaths::findExecutable(kv.value("TryExec")).isEmpty() && !QFile::exists(kv.value("TryExec"))) return {};
     const QString loc = QLocale().name(), lang = loc.left(2);
-    auto tr = [&](const QString &k) { for (const auto &x : {k + "[" + loc + "]", k + "[" + lang + "]"}) if (kv.contains(x)) return kv[x]; return kv.value(k); };
+    auto tr = [&](const QString &k) { for (const auto &x : {k + "[" + loc + "]", k + "[" + lang + "]"}) if (kv.contains(x)) return kv.value(x); return kv.value(k); };
     QStringList only = kv.value("OnlyShowIn").split(';', Qt::SkipEmptyParts);
     bool hide = kv.value("NoDisplay") == "true" || (!only.isEmpty() && !only.contains("Nexos") && !only.contains("GNOME")) || kv.value("NotShowIn").contains("Nexos");
     QString kind = id.startsWith("waydroid.") ? "Android" : (kv.value("Exec").contains("wine") ? "Windows" : "App");
@@ -110,8 +119,13 @@ static QStringList splitExec(const QString &raw)
 }
 bool Apps::launch(const QString &id, const QStringList &files)
 {
-    auto a = m_byId.value(id);
+    const auto a = m_byId.value(id);
     if (a.isEmpty()) return false;
+    emit launched(id);
+    return start(a, id, files);
+}
+bool Apps::start(const QVariantMap &a, const QString &id, const QStringList &files)
+{
     QStringList args = splitExec(a["exec"].toString()), out;
     for (auto &s : args) {
         if (s == "%f" || s == "%u") { if (!files.isEmpty()) out << files.first(); }
@@ -122,14 +136,17 @@ bool Apps::launch(const QString &id, const QStringList &files)
     if (out.isEmpty()) return false;
     if (a["terminal"].toBool()) out = QStringList{"foot"} + out;
     QString dir = a["dir"].toString();
-    emit launched(id);
     // Each app gets its own scope so that closing the shell never takes apps down with it.
     QString prog = out.takeFirst();
     if (!QStandardPaths::findExecutable("systemd-run").isEmpty() && QFile::exists(qEnvironmentVariable("XDG_RUNTIME_DIR") + "/systemd/private")) {
-        out = QStringList{"--user", "--scope", "--quiet", "--collect", "--slice=app.slice", "--", prog} + out;
+        // The name says which app it is, so the task manager can tell what belongs together
+        QString unit;
+        for (const char c : id.toUtf8()) unit += (isalnum(static_cast<unsigned char>(c)) || c == '.' || c == '-') ? QString(QChar(c)) : QString::asprintf("\\x%02x", static_cast<unsigned char>(c));
+        unit = "app-nexos-" + unit + "-" + QString::number(QRandomGenerator::global()->generate(), 16) + ".scope";
+        out = QStringList{"--user", "--scope", "--quiet", "--collect", "--slice=app.slice", "--unit=" + unit, "--", prog} + out;
         prog = "systemd-run";
     }
-    return QProcess::startDetached(prog, out, dir.isEmpty() ? QDir::homePath() : dir);
+    return detach(QStringList{prog} + out, dir);
 }
 QVariantList Apps::search(const QString &q, int limit) const
 {
@@ -152,4 +169,56 @@ QVariantList Apps::search(const QString &q, int limit) const
     QVariantList out;
     for (const auto &h : hits) { if (out.size() >= limit) break; out << h.second; }
     return out;
+}
+static QString startDir() { return QDir::homePath() + "/.config/autostart"; }
+static bool startOn(const QHash<QString, QString> &kv) { return kv.value("Hidden") != "true" && kv.value("X-GNOME-Autostart-enabled") != "false"; }
+QVariantList Apps::startup() const
+{
+    QVariantList out;
+    for (const auto &fi : QDir(startDir()).entryInfoList({"*.desktop"}, QDir::Files, QDir::Name)) {
+        const auto kv = entry(fi.filePath());
+        if (kv.isEmpty()) continue;
+        const auto app = m_byId.value(fi.completeBaseName());
+        out << QVariantMap{{"file", fi.filePath()}, {"id", fi.completeBaseName()}, {"name", app.isEmpty() ? kv.value("Name", fi.completeBaseName()) : app["name"].toString()}, {"icon", app.isEmpty() ? kv.value("Icon") : app["icon"].toString()}, {"exec", kv.value("Exec")}, {"on", startOn(kv)}};
+    }
+    return out;
+}
+void Apps::setStartup(const QString &file, bool on) const
+{
+    if (!file.startsWith(startDir() + "/")) return;
+    QFile f(file);
+    if (!f.open(QFile::ReadOnly)) return;
+    QStringList out; bool in = false;
+    for (const auto &l : QString::fromUtf8(f.readAll()).split('\n')) {
+        const QString t = l.trimmed();
+        if (in && (t.startsWith("Hidden") || t.startsWith("X-GNOME-Autostart-enabled")) && t.contains('=')) continue;
+        out << l;
+        if (t.startsWith('[')) in = t == "[Desktop Entry]";
+        if (t == "[Desktop Entry]") out << (on ? "Hidden=false" : "Hidden=true");
+    }
+    f.close();
+    QSaveFile w(file);
+    if (w.open(QFile::WriteOnly)) { w.write(out.join('\n').toUtf8()); w.commit(); }
+}
+bool Apps::addStartup(const QString &id) const
+{
+    const auto a = m_byId.value(id);
+    if (a.isEmpty()) return false;
+    QDir().mkpath(startDir());
+    const QString to = startDir() + "/" + QString(id).replace('/', '-') + ".desktop";
+    if (!QFile::exists(to) && !QFile::copy(a["path"].toString(), to)) return false;
+    QFile::setPermissions(to, QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup | QFile::ReadOther);
+    setStartup(to, true);
+    return true;
+}
+void Apps::removeStartup(const QString &file) const { if (file.startsWith(startDir() + "/")) QFile::remove(file); }
+void Apps::runStartup() const
+{
+    for (const auto &fi : QDir(startDir()).entryInfoList({"*.desktop"}, QDir::Files, QDir::Name)) {
+        const auto kv = entry(fi.filePath());
+        const QStringList only = kv.value("OnlyShowIn").split(';', Qt::SkipEmptyParts);
+        if (!startOn(kv) || (!only.isEmpty() && !only.contains("Nexos")) || kv.value("NotShowIn").contains("Nexos")) continue;
+        const auto a = parse(fi.filePath(), fi.completeBaseName());
+        if (!a.isEmpty()) start(a, fi.completeBaseName(), {});
+    }
 }

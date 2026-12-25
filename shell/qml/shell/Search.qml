@@ -43,7 +43,7 @@ Window {
         Behavior on height { NumberAnimation { duration: Theme.t(180); easing.type: Easing.OutCubic } }
         clip: true; MouseArea { anchors.fill: parent }
         Sym { name: "search"; s: 24; x: 18; y: 17; color: Theme.sub }
-        TextField { id: q; x: 50; y: 5; width: parent.width - 66; height: 48; font.family: "Inter"; font.pixelSize: 22; color: Theme.text; placeholderText: "Search apps, files, settings or the web"; placeholderTextColor: Theme.sub; selectionColor: Theme.accent; background: null; verticalAlignment: TextInput.AlignVCenter; onTextChanged: ft.restart()
+        TextField { id: q; x: 50; y: 5; width: parent.width - 66; height: 48; font.family: Theme.font; font.pixelSize: 22; color: Theme.text; placeholderText: "Search apps, files, settings or the web"; placeholderTextColor: Theme.sub; selectionColor: Theme.accent; background: null; verticalAlignment: TextInput.AlignVCenter; onTextChanged: ft.restart()
             Keys.onEscapePressed: { if (text) text = ""; else w.shell.search = false } Keys.onReturnPressed: w.go(w.sel); Keys.onDownPressed: w.sel = Math.min(w.hits.length - 1, w.sel + 1); Keys.onUpPressed: w.sel = Math.max(0, w.sel - 1) }
         Rectangle { visible: w.hits.length; y: 57; x: 12; width: parent.width - 24; height: 1; color: Theme.line }
         Column { id: list; y: 62; x: 8; width: parent.width - 16

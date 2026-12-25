@@ -13,12 +13,15 @@ QVariantMap Config::defaults()
 {
     return {
         {"dark", false}, {"accent", "#2F7DF6"}, {"wallpaper", "/usr/share/backgrounds/nexos/Flow Light.jpg"}, {"wallpaperDark", "/usr/share/backgrounds/nexos/Flow Dark.jpg"},
-        {"wallpaperAuto", true}, {"glass", true}, {"lite", false}, {"liteAuto", true}, {"reduceMotion", false},
-        {"dockSize", 54}, {"dockMagnify", true}, {"dockZoom", 1.7}, {"dockAutohide", false}, {"clickMinimize", true},
+        {"wallpaperAuto", true}, {"wallpaperFit", "fill"}, {"wallpaperShuffle", 0}, {"accentAuto", false}, {"darkAuto", false}, {"darkFrom", 19}, {"darkTo", 7}, {"font", "Inter"}, {"looks", QVariantList{}}, {"glass", true}, {"lite", false}, {"liteAuto", true}, {"reduceMotion", false},
+        {"dockSize", 54}, {"dockMagnify", true}, {"dockZoom", 1.7}, {"dockAutohide", false}, {"dockSide", "bottom"}, {"dockStyle", "float"}, {"dockGap", 12}, {"dockMark", "dot"}, {"dockTrash", true}, {"clickMinimize", true},
         {"dockApps", QStringList{"nexos-launcher", "thunar", "firefox-esr", "nexos-store", "nexos-android", "org.nexos.text", "ristretto", "foot", "nexos-settings"}},
         {"animOpen", "pop"}, {"animClose", "pop"}, {"animMinimize", "genie"}, {"animSpeed", 1.0}, {"wobbly", false}, {"startupAnimation", true}, {"startupSound", true}, {"uiSounds", true},
-        {"clock24", false}, {"clockSeconds", false}, {"clockDate", true}, {"dnd", false}, {"nightLight", false}, {"batteryPercent", true},
-        {"kbLayout", ""}, {"naturalScroll", true}, {"mouseNatural", false}, {"tapToClick", true}, {"pointerSpeed", 0.0}, {"hotCorner", true},
+        {"clock24", false}, {"clockSeconds", false}, {"clockDate", true}, {"dnd", false}, {"nightLight", false}, {"batteryPercent", true}, {"barStyle", "glass"}, {"barMenus", true}, {"barClock", "right"}, {"barNetwork", true}, {"barSearch", true}, {"barLoad", false},
+        {"buttonsSide", "left"}, {"buttonsStyle", "color"}, {"corners", 12}, {"shadow", "soft"}, {"slimTitles", false}, {"cursorSize", 24},
+        {"cornerTL", "overview"}, {"cornerTR", "none"}, {"cornerBL", "none"}, {"cornerBR", "none"},
+        {"widgets", QVariantList{}}, {"widgetNote", ""}, {"widgetGlass", true},
+        {"kbLayout", ""}, {"naturalScroll", true}, {"mouseNatural", false}, {"tapToClick", true}, {"pointerSpeed", 0.0},
         {"lockAfter", 10}, {"screenOffAfter", 15}, {"displays", QVariantMap{}}, {"updateAlerts", true}, {"welcomeDone", false},
     };
 }
@@ -52,8 +55,11 @@ void Config::load()
     if (f.open(QFile::ReadOnly)) {
         QByteArray raw = f.readAll();
         if (!raw.isEmpty() && raw == m_lastWritten) return;
-        m.insert(QJsonDocument::fromJson(raw).object().toVariantMap());
+        const auto own = QJsonDocument::fromJson(raw).object().toVariantMap();
+        m.insert(own);
+        if (own.contains("hotCorner") && !own.contains("cornerTL")) m["cornerTL"] = own["hotCorner"].toBool() ? "overview" : "none"; // from before 1.3
     }
+    m.remove("hotCorner");
     for (auto it = m.begin(); it != m.end(); ++it)
         if (value(it.key()) != it.value()) { insert(it.key(), it.value()); emit changed(it.key()); }
 }
@@ -70,6 +76,7 @@ void Config::save()
 void Config::set(const QString &key, const QVariant &v)
 {
     QVariant n = v.metaType() == QMetaType::fromType<QJSValue>() ? v.value<QJSValue>().toVariant() : v;
+    load(); // another Nexos program may have changed something a moment ago
     if (value(key) == n) return;
     insert(key, n);
     save();
@@ -77,6 +84,16 @@ void Config::set(const QString &key, const QVariant &v)
     m_applyTimer.start();
 }
 
+void Config::merge(const QVariantMap &values)
+{
+    load();
+    QStringList was;
+    for (auto it = values.begin(); it != values.end(); ++it) if (value(it.key()) != it.value()) { insert(it.key(), it.value()); was << it.key(); }
+    if (was.isEmpty()) return;
+    save();
+    for (const auto &k : was) emit changed(k);
+    m_applyTimer.start();
+}
 void Config::apply() { m_applyTimer.start(); }
 void Config::reset()
 {

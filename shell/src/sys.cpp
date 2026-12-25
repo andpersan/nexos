@@ -1,8 +1,11 @@
 #include "sys.h"
+#include "icons.h"
 #include <QClipboard>
+#include <QDBusConnection>
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
+#include <QFontDatabase>
 #include <QGuiApplication>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -16,8 +19,9 @@ static QString backlight() { auto l = QDir("/sys/class/backlight").entryList(QDi
 
 Sys::Sys(bool status, QObject *parent) : QObject(parent)
 {
-    connect(&m_clock, &QTimer::timeout, this, [this] { emit tick(); m_clock.start(1000 - QTime::currentTime().msec() + 5); });
-    m_clock.start(1000 - QTime::currentTime().msec() + 5);
+    m_clock.setSingleShot(true);
+    connect(&m_clock, &QTimer::timeout, this, &Sys::clock);
+    clock();
     if (!status) return;
     m_audioLater.setSingleShot(true); m_audioLater.setInterval(60);
     m_netLater.setSingleShot(true); m_netLater.setInterval(300);
@@ -36,7 +40,37 @@ Sys::Sys(bool status, QObject *parent) : QObject(parent)
         p->start(prog, args);
     };
     follow("pactl", {"subscribe"}, &m_audioLater, "on sink #");
-    follow("nmcli", {"monitor"}, &m_netLater, nullptr);
+    auto bus = QDBusConnection::systemBus();
+    for (const char *sig : {"StateChanged", "DeviceAdded", "DeviceRemoved"}) bus.connect("org.freedesktop.NetworkManager", "/org/freedesktop/NetworkManager", "org.freedesktop.NetworkManager", sig, this, SLOT(netChanged()));
+    bus.connect("org.freedesktop.NetworkManager", QString(), "org.freedesktop.NetworkManager.Device", "StateChanged", this, SLOT(netChanged()));
+    const QString t = QDir::homePath() + "/.local/share/Trash/files";
+    QDir().mkpath(t);
+    m_trashWatch.addPath(t);
+    connect(&m_trashWatch, &QFileSystemWatcher::directoryChanged, this, &Sys::pollTrash);
+    pollTrash();
+}
+// Wakes up once a minute, or every second while something shows seconds. Never sleeps longer than 20 s, so the time is right after the computer wakes.
+void Sys::clock()
+{
+    static int shown = -1;
+    const QTime t = QTime::currentTime();
+    if (m_fine || t.minute() != shown) { shown = t.minute(); emit tick(); }
+    m_clock.start(m_fine ? 1005 - t.msec() : qMin(20000, (60 - t.second()) * 1000 - t.msec() + 5));
+}
+void Sys::pollTrash()
+{
+    const QString t = QDir::homePath() + "/.local/share/Trash/files";
+    if (!m_trashWatch.directories().contains(t)) { QDir().mkpath(t); m_trashWatch.addPath(t); }
+    const bool full = !QDir(t).isEmpty(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
+    if (full != m_trash) { m_trash = full; emit trash(); }
+}
+QProcessEnvironment cleanEnv() { static const QProcessEnvironment e = QProcessEnvironment::systemEnvironment(); return e; }
+bool detach(const QStringList &cmd, const QString &dir)
+{
+    if (cmd.isEmpty()) return false;
+    QProcess p;
+    p.setProgram(cmd.first()); p.setArguments(cmd.mid(1)); p.setWorkingDirectory(dir.isEmpty() ? QDir::homePath() : dir); p.setProcessEnvironment(cleanEnv());
+    return p.startDetached();
 }
 bool Sys::live() const { return QFile::exists("/run/live/medium") || QFile::exists("/lib/live/mount/medium"); }
 QString Sys::home() const { return QDir::homePath(); }
@@ -45,6 +79,7 @@ void Sys::run(const QStringList &cmd, const QJSValue &done, const QString &input
 {
     if (cmd.isEmpty()) return;
     auto *p = new QProcess(this);
+    p->setProcessEnvironment(cleanEnv());
     auto finish = [p, done](int code) {
         if (done.isCallable()) { QJSValue f = done; f.call({code, QString::fromUtf8(p->readAllStandardOutput()), QString::fromUtf8(p->readAllStandardError())}); }
         p->deleteLater();
@@ -66,7 +101,7 @@ QObject *Sys::stream(const QStringList &cmd, const QJSValue &chunk, const QJSVal
     return p;
 }
 void Sys::stopStream(QObject *o) { if (auto *p = qobject_cast<QProcess *>(o)) p->terminate(); }
-void Sys::spawn(const QStringList &cmd) { if (!cmd.isEmpty()) QProcess::startDetached(cmd.first(), cmd.mid(1), QDir::homePath()); }
+void Sys::spawn(const QStringList &cmd) { detach(cmd); }
 QString Sys::read(const QString &p) const { return slurp(p); }
 bool Sys::write(const QString &p, const QString &t) const { QDir().mkpath(QFileInfo(p).path()); QFile f(p); return f.open(QFile::WriteOnly) && f.write(t.toUtf8()) >= 0; }
 bool Sys::exists(const QString &p) const { return QFile::exists(p); }
@@ -152,4 +187,41 @@ void Sys::refreshNet()
         p->deleteLater();
     });
     p->start("nmcli", {"-t", "-f", "TYPE,STATE,CONNECTION,DEVICE", "device"});
+}
+
+static double lum(const QColor &c) { auto f = [](double v) { return v <= .03928 ? v / 12.92 : std::pow((v + .055) / 1.055, 2.4); }; return .2126 * f(c.redF()) + .7152 * f(c.greenF()) + .0722 * f(c.blueF()); }
+QString Sys::fitAccent(const QString &col) const
+{
+    QColor c(col);
+    if (!c.isValid()) return "#2F7DF6";
+    for (int i = 0; i < 40 && 1.05 / (lum(c) + .05) < 2.6; i++) { float h, s, l; c.getHslF(&h, &s, &l); c.setHslF(qMax(0.f, h), s, l * .96f); }
+    return c.name().toUpper();
+}
+QString Sys::accentOf(const QString &w) const
+{
+    const QImage in = wallpaperImage(w, 96, 60).scaled(96, 60, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    if (in.isNull()) return "#2F7DF6";
+    double weight[24] = {}, hue[24] = {}, sat[24] = {};
+    for (int y = 0; y < in.height(); y++) for (int x = 0; x < in.width(); x++) {
+        float h, s, l; in.pixelColor(x, y).getHslF(&h, &s, &l);
+        if (h < 0 || s < .18f || l < .12f || l > .92f) continue;
+        const double k = s * s * (1 - std::abs(l - .52) * 1.6); if (k <= 0) continue;
+        const int b = qMin(23, int(h * 24)); weight[b] += k; hue[b] += h * k; sat[b] += s * k;
+    }
+    int best = 0; for (int i = 1; i < 24; i++) if (weight[i] > weight[best]) best = i;
+    if (weight[best] < 8) return "#667085"; // no color worth mentioning
+    return fitAccent(QColor::fromHslF(hue[best] / weight[best], qBound(.45, sat[best] / weight[best], .85), .54).name());
+}
+double Sys::lightTop(const QString &w) const
+{
+    const QImage in = wallpaperImage(w, 64, 40).scaled(64, 40, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    if (in.isNull()) return 0;
+    double t = 0; for (int x = 0; x < 64; x++) for (int y = 0; y < 2; y++) t += lum(in.pixelColor(x, y));
+    return std::sqrt(t / 128);
+}
+QStringList Sys::fonts() const
+{
+    QStringList out;
+    for (const auto &f : QFontDatabase::families(QFontDatabase::Latin)) if (!QFontDatabase::isPrivateFamily(f) && QFontDatabase::isSmoothlyScalable(f) && !f.contains("Emoji") && !f.contains("Fallback") && !f.contains("Math") && !f.contains("Condensed") && !f.contains("Cursor")) out << f;
+    return out;
 }

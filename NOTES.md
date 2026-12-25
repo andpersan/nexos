@@ -1,4 +1,8 @@
-- The full animated desktop now works in VirtualBox without 3D graphics.
-- Fixed being sent back to the login screen after signing in. If the desktop can't start, Nexos now tries other ways, and tells you why if none work.
-- The language list in the installer no longer covers the whole screen.
-- The VirtualBox starter is fixed.
+- Much lighter: without a 3D graphics card (like in VirtualBox), Nexos kept redrawing the screen even when nothing happened. Now it rests. Nexos apps open faster and use about a third of the memory.
+- New Task Manager (Ctrl + Shift + Esc): your apps grouped with everything they run, live graphs, search, pause, end task, and a list of apps that start by themselves.
+- Looks: change the whole desktop with one click, or save your own.
+- Put the dock on the left or right, or make it a full bar.
+- Any accent color, or take it from the wallpaper. Dark mode can switch by itself in the evening.
+- Five new wallpapers, plain colors, and wallpapers that change by themselves.
+- Widgets for the desktop: clocks, calendar, computer and a note.
+- New settings for the menu bar, window buttons, corners, shadows, pointer size, font and screen corners.

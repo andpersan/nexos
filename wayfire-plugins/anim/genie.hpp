@@ -62,6 +62,18 @@ void main() { gl_FragColor = get_pixel(uvpos) * alpha; })");
     void mesh(std::vector<float>& pos, std::vector<float>& uv)
     {
         auto b = get_children_bounding_box();
+        auto target = this->target;
+        // A dock on the left or right: work the same thing out lying on its side
+        const double mid = target.x + target.width / 2.0;
+        const bool side  = (target.y + target.height / 2.0 < b.y + b.height * 1.2) && ((mid < b.x) || (mid > b.x + b.width));
+        const bool left  = side && (mid < b.x);
+        if (side)
+        {
+            auto lie = [&] (wf::geometry_t g) { return wf::geometry_t{g.y, left ? -g.x - g.width : g.x, g.height, g.width}; };
+            b = lie(b);
+            target = lie(target);
+        }
+
         const double p     = progress;
         const double pinch = nx_ease(p / 0.55);         // sides lean towards the icon first ...
         const double drop  = nx_ease(p / 0.70);         // ... then the lower edge drops ...
@@ -76,6 +88,14 @@ void main() { gl_FragColor = get_pixel(uvpos) * alpha; })");
             double k = std::clamp((y - top0) / std::max(1.0, dock - top0), 0.0, 1.0);
             k = k * k * (3 - 2 * k) * pinch;
             const double l = b.x + (tl - b.x) * k, r = b.x + b.width + (tr - b.x - b.width) * k;
+            if (side)
+            {
+                const double x = left ? -y : y, across = left ? 1 - v : v;
+                pos.insert(pos.end(), {(float)x, (float)l, (float)x, (float)r});
+                uv.insert(uv.end(), {(float)across, 1.0f, (float)across, 0.0f});
+                continue;
+            }
+
             pos.insert(pos.end(), {(float)l, (float)y, (float)r, (float)y});
             uv.insert(uv.end(), {0.0f, (float)(1 - v), 1.0f, (float)(1 - v)});
         }

@@ -30,6 +30,8 @@ if [ "$1" = configure ]; then
   [ -z "$2" ] && plymouth-set-default-theme nexos >/dev/null 2>&1 || true
   # Nexos's own name and version, in place of Debian's (set aside when the disc is made)
   if [ -f /usr/lib/os-release.debian ]; then cp /usr/lib/nexos/os-release /usr/lib/os-release; fi
+  # Not needed at every start: these come up by themselves when something asks for them
+  if [ -n "$2" ] && dpkg --compare-versions "$2" lt 1.3; then systemctl disable accounts-daemon.service udisks2.service lxc-monitord.service >/dev/null 2>&1 || true; fi
   # after an update: put a changed boot animation and boot menu in place
   if [ -n "$2" ] && [ -f /boot/grub/grub.cfg ]; then update-initramfs -u >/dev/null 2>&1 || true; update-grub >/dev/null 2>&1 || true; fi
 fi

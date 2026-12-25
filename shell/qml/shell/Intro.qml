@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Window
 import org.kde.layershell as LS
+import Nexos.Native
 import "../common"
 // The startup reveal. It picks up exactly where the boot screen left off: the glowing mark on dark blue.
 Window {
@@ -16,17 +17,21 @@ Window {
     LS.Window.keyboardInteractivity: LS.Window.KeyboardInteractivityNone
     width: Screen.width; height: Screen.height; color: "transparent"; visible: false
     function play() { shell.ready = false; hole = 0; glow = 0; mark.scale = 1; mark.opacity = 1; mark.draw = 1; hello.opacity = 0; visible = true; anim.restart() }
-    Rectangle { // dark sheet with a growing round opening
-        anchors.centerIn: parent; readonly property real b: w.diag; readonly property real d: w.hole * w.diag * 1.06
-        width: d + 2 * b; height: width; radius: width / 2; color: w.hole > 0 ? "transparent" : "#0A1020"; border.width: b; border.color: "#0A1020"; antialiasing: true
-    }
-    Repeater { // rings of light that ride the edge of the opening
-        model: [["#5CF2C8", 0.000, 5], ["#38A8FF", 0.060, 4], ["#7A6BFF", 0.125, 3]]
-        Rectangle { required property var modelData; anchors.centerIn: parent; width: Math.max(0, w.hole * w.diag * 1.06 - modelData[1] * w.diag * Math.min(1, w.hole * 3)); height: width; radius: width / 2; color: "transparent"; border.width: modelData[2] + 9 * w.hole; border.color: modelData[0]; opacity: w.hole > 0.01 ? .85 * (1 - w.hole) : 0; antialiasing: true }
+    readonly property bool soft: mark.GraphicsInfo.api === GraphicsInfo.Software
+    Loader { anchors.fill: parent; active: w.visible && w.soft; sourceComponent: Iris { hole: w.hole } }
+    Item { visible: !w.soft; anchors.fill: parent
+        Rectangle { // dark sheet with a growing round opening
+            anchors.centerIn: parent; readonly property real b: w.diag; readonly property real d: w.hole * w.diag * 1.06
+            width: d + 2 * b; height: width; radius: width / 2; color: w.hole > 0 ? "transparent" : "#0A1020"; border.width: b; border.color: "#0A1020"; antialiasing: true
+        }
+        Repeater { // rings of light that ride the edge of the opening
+            model: [["#5CF2C8", 0.000, 5], ["#38A8FF", 0.060, 4], ["#7A6BFF", 0.125, 3]]
+            Rectangle { required property var modelData; anchors.centerIn: parent; width: Math.max(0, w.hole * w.diag * 1.06 - modelData[1] * w.diag * Math.min(1, w.hole * 3)); height: width; radius: width / 2; color: "transparent"; border.width: modelData[2] + 9 * w.hole; border.color: modelData[0]; opacity: w.hole > 0.01 ? .85 * (1 - w.hole) : 0; antialiasing: true }
+        }
     }
     Image { source: "qrc:/logo/glow.png"; anchors.centerIn: parent; width: 620; height: 620; opacity: w.glow * (1 - w.hole); scale: .6 + w.glow * .4 }
     Logo { id: mark; aurora: true; width: 150; height: 150; anchors.centerIn: parent }
-    Text { id: hello; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height / 2 + 112; text: Sys.live ? "Welcome to Nexos" : "Welcome back"; color: "#E8F0FF"; font.family: "Inter"; font.pixelSize: 24; font.weight: Font.Medium; opacity: 0 }
+    Text { id: hello; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height / 2 + 112; text: Sys.live ? "Welcome to Nexos" : "Welcome back"; color: "#E8F0FF"; font.family: Theme.font; font.pixelSize: 24; font.weight: Font.Medium; opacity: 0 }
     SequentialAnimation {
         id: anim
         PauseAnimation { duration: 200 }

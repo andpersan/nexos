@@ -16,3 +16,5 @@ Spinner 1.0 Spinner.qml
 Bar 1.0 Bar.qml
 Scroll 1.0 Scroll.qml
 Pic 1.0 Pic.qml
+ColorPick 1.0 ColorPick.qml
+Mini 1.0 Mini.qml

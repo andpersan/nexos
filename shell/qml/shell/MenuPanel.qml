@@ -8,7 +8,7 @@ Glass {
     property bool up: false
     radius: 11; width: 40; height: col.height + 10
     function need() { let n = 150; for (const i of items) if (i.t) { tm.text = i.t; let x = tm.advanceWidth + 44; if (i.k) { tm.text = i.k; x += tm.advanceWidth + 26 } n = Math.max(n, x) } return Math.min(360, n) }
-    TextMetrics { id: tm; font.family: "Inter"; font.pixelSize: 13; font.weight: Font.Medium }
+    TextMetrics { id: tm; font.family: Theme.font; font.pixelSize: 13; font.weight: Font.Medium }
     onItemsChanged: width = need(); Component.onCompleted: width = need()
     transformOrigin: up ? Item.Bottom : Item.TopLeft
     MouseArea { anchors.fill: parent }

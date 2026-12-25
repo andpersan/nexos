@@ -4,7 +4,9 @@
 #include "greetd.h"
 #include "icons.h"
 #include "notifs.h"
+#include "paint.h"
 #include "sys.h"
+#include "tasks.h"
 #include "windows.h"
 #include <QCommandLineParser>
 #include <QDir>
@@ -70,8 +72,9 @@ static int lockImage(int argc, char **argv)
     QGuiApplication g(argc, argv);
     const int w = atoi(argv[4]), h = atoi(argv[5]);
     const double s = qMax(1.0, atof(argv[6]));
-    QImage in(QString::fromLocal8Bit(argv[2]));
-    if (in.isNull() || w < 1 || h < 1) return 1;
+    if (w < 1 || h < 1) return 1;
+    QImage in = wallpaperImage(QString::fromLocal8Bit(argv[2]), w, h);
+    if (in.isNull()) return 1;
     in = in.scaled(w, h, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
     in = in.copy((in.width() - w) / 2, (in.height() - h) / 2, w, h).convertToFormat(QImage::Format_RGB32);
     QPainter p(&in);
@@ -98,19 +101,28 @@ int main(int argc, char **argv)
     std::string rest;
     for (int i = 2; i < argc; i++) rest += (i > 2 ? "\n" : "") + std::string(argv[i]);
     if (mode == "--version") { puts("Nexos " NEXOS_VERSION); return 0; }
+    cleanEnv(); // remember the surroundings as they were, for the programs we start
+    qputenv("QT_NO_XDG_DESKTOP_PORTAL", "1"); // Nexos never asks the portals for anything, so don't wake them up
+    qunsetenv("QT_QPA_PLATFORMTHEME");
     if (mode == "msg") return sendTo("shell", rest) ? 0 : 1;
     if (mode == "probe-gl") return probeGl();
     if (mode == "lockimage") return lockImage(argc, argv);
-    const bool app = mode != "shell" && mode != "greeter" && mode != "apply" && mode != "launch";
+    const bool app = mode != "shell" && mode != "greeter" && mode != "apply" && mode != "launch" && mode != "autostart";
     if (app && mode != "open" && mode != "preview" && sendTo(mode, rest.empty() ? "raise" : rest)) return 0;
 
     qputenv("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1");
     qputenv("QT_QUICK_CONTROLS_STYLE", "Basic");
-    if (qgetenv("NEXOS_SOFT") == "1") qputenv("QSG_USE_SIMPLE_ANIMATION_DRIVER", "1"); // time-based, so slow computers skip frames instead of playing in slow motion
-    if (!qEnvironmentVariableIsEmpty("NEXOS_FALLBACK")) qputenv("QT_QUICK_BACKEND", "software");
-    if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) qputenv("QT_QPA_PLATFORM", mode == "apply" || mode == "launch" ? "offscreen" : "wayland");
-    qunsetenv("QT_QPA_PLATFORMTHEME");
+    // A frame later than 0.1 s makes Qt think the window was hidden and draw all of it again. On a slow screen that never ends.
+    if (qEnvironmentVariableIsEmpty("QT_WAYLAND_FRAME_CALLBACK_TIMEOUT")) qputenv("QT_WAYLAND_FRAME_CALLBACK_TIMEOUT", "3000");
+    // Apps are plain windows: the processor draws them at once, with a third of the memory. The desktop itself uses the graphics card when there is one.
+    const bool soft = qgetenv("NEXOS_SOFT") == "1" || !qEnvironmentVariableIsEmpty("NEXOS_FALLBACK");
+    if ((mode != "shell" || soft) && qgetenv("NEXOS_RENDER") != "gpu") {
+        QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
+        qputenv("QSG_USE_SIMPLE_ANIMATION_DRIVER", "1"); // time-based, so slow computers skip frames instead of playing in slow motion
+    }
+    if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")) qputenv("QT_QPA_PLATFORM", mode == "apply" || mode == "launch" || mode == "autostart" ? "offscreen" : "wayland");
     if (mode == "launch") { QCoreApplication c(argc, argv); Apps a; if (argc < 3) return 1; if (!sendTo("shell", "launch\n" + rest)) a.launch(argv[2]); return 0; }
+    if (mode == "autostart") { QCoreApplication c(argc, argv); Apps().runStartup(); return 0; }
     if (mode == "apply") {
         QCoreApplication c(argc, argv); Config cfg;
         if (rest.rfind("auto-lite=", 0) == 0 && cfg.value("liteAuto").toBool()) cfg.set("lite", rest == "auto-lite=1");
@@ -138,7 +150,8 @@ int main(int argc, char **argv)
     std::unique_ptr<Windows> wins;
     std::unique_ptr<Notifs> notifs;
     Greetd greetd;
-    if (mode == "shell") { wins = std::make_unique<Windows>(); notifs = std::make_unique<Notifs>(); }
+    if (mode == "shell" || mode == "monitor") wins = std::make_unique<Windows>();
+    if (mode == "shell") notifs = std::make_unique<Notifs>();
 
     QLocalServer srv;
     if (mode != "greeter" && mode != "open") {
@@ -151,6 +164,10 @@ int main(int argc, char **argv)
     QQmlApplicationEngine e;
     e.addImageProvider("icon", new IconProvider);
     e.addImageProvider("sym", new SymProvider);
+    e.addImageProvider("pic", new PicProvider);
+    qmlRegisterType<Iris>("Nexos.Native", 1, 0, "Iris");
+    qmlRegisterType<Graph>("Nexos.Native", 1, 0, "Graph");
+    qmlRegisterType<Tasks>("Nexos.Native", 1, 0, "Tasks");
     auto *x = e.rootContext();
     x->setContextProperty("Config", &config);
     x->setContextProperty("Apps", &apps);

@@ -56,6 +56,10 @@ QtObject {
         case "brightness-down": Sys.setBrightness(Sys.brightness - 6); osd.show("sun"); break
         case "popup": toggle(p[1], Number(p[2] || 0)); break
         case "close": closeAll(); break
+        case "overview": closeAll(); Sys.wm("scale/toggle"); break
+        case "desktop": { closeAll(); const any = Windows.list.some(x => !x.minimized); for (const x of Windows.list) x.setMinimized(any); break }
+        case "next-wallpaper": nextPaper(); break
+        case "monitor": Sys.spawn(["nexos", "monitor"]); break
         case "intro": intro.play(); break
         case "quit": Qt.quit(); break
         }
@@ -70,17 +74,37 @@ QtObject {
         function onWithdrawn(id) { shell.notes = shell.notes.filter(x => x.id !== id); toasts.drop(id) }
     }
     readonly property Connections c3: Connections { target: Windows; function onOpened(w) { shell.settled(Apps.idForWindow(w.appId)); shell.launcher = false } }
-    readonly property Connections c4: Connections { target: Config; function onChanged(k) { if (k === "nightLight") shell.night() } }
+    readonly property Connections c4: Connections { target: Config; function onChanged(k) { if (k === "nightLight") shell.night(); else if (k === "accentAuto") shell.tint(); else if (k === "darkAuto" || k === "darkFrom" || k === "darkTo") { shell.wasNight = -1; shell.clockwork() } } }
+    // Dark mode by the clock. It only acts when the time comes, so you can still switch by hand in between.
+    property int wasNight: -1
+    function clockwork() {
+        if (Config.darkAuto !== true) { wasNight = -1; return }
+        const h = Sys.now.getHours(), f = Config.darkFrom, t = Config.darkTo, n = (f > t ? h >= f || h < t : h >= f && h < t) ? 1 : 0
+        if (n !== wasNight) { wasNight = n; Config.set("dark", n === 1) }
+    }
+    readonly property Connections c5: Connections { target: Sys; function onTick() { shell.clockwork() } }
+    // The accent color can follow the wallpaper
+    readonly property string paper: Theme.wallpaper
+    onPaperChanged: tint()
+    function tint() { if (Config.accentAuto === true) Config.set("accent", Sys.accentOf(paper)) }
+    // A new wallpaper every so often
+    readonly property Timer shuffle: Timer { interval: Math.max(1, Config.wallpaperShuffle) * 60000; repeat: true; running: Config.wallpaperShuffle > 0; onTriggered: shell.nextPaper() }
+    function nextPaper() {
+        const l = Sys.files("/usr/share/backgrounds/nexos", ["*.jpg", "*.png"]).concat(Sys.files(Sys.home + "/Pictures/Wallpapers", ["*.jpg", "*.jpeg", "*.png", "*.webp"])).map(x => x.path).filter(x => x !== paper)
+        if (l.length) Config.set(Theme.dark && Config.wallpaperAuto ? "wallpaperDark" : "wallpaper", l[Math.floor(Math.random() * l.length)])
+    }
     function night() { Sys.run(["sh", "-c", Config.nightLight ? "pgrep -x wlsunset || exec setsid wlsunset -T 3901 -t 3900 -l 0 -L 0 >/dev/null 2>&1 &" : "pkill -x wlsunset"]) }
     readonly property Timer unbounce: Timer { interval: 1500; repeat: true; running: Object.keys(shell.bouncing).length > 0; onTriggered: { for (const k in shell.bouncing) if (Date.now() - shell.bouncing[k] > 9000) shell.settled(k) } }
     Component.onCompleted: {
         if (Config.nightLight) night()
+        clockwork()
         if (Config.startupAnimation && !Theme.still && Sys.env("NEXOS_NO_INTRO") === "") intro.play(); else ready = true
     }
     readonly property Instantiator walls: Instantiator { model: Qt.application.screens; delegate: Wallpaper { required property var modelData; screen: modelData; shell: shell_ } }
     readonly property QtObject shell_: shell
     readonly property Instantiator bars: Instantiator { model: Qt.application.screens; delegate: MenuBar { required property var modelData; screen: modelData; shell: shell_ } }
     readonly property Dock dock: Dock { shell: shell_ }
+    readonly property Instantiator corners: Instantiator { model: ["TL", "TR", "BL", "BR"]; delegate: Corner { required property string modelData; at: modelData; shell: shell_ } }
     readonly property Popups popups: Popups { shell: shell_ }
     readonly property Launcher launcherWin: Launcher { shell: shell_ }
     readonly property Search searchWin: Search { shell: shell_ }

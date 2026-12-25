@@ -3,7 +3,7 @@
 export XDG_CURRENT_DESKTOP=Nexos XDG_SESSION_DESKTOP=nexos XDG_SESSION_TYPE=wayland
 export MOZ_ENABLE_WAYLAND=1 QT_QPA_PLATFORMTHEME=gtk3 ELECTRON_OZONE_PLATFORM_HINT=auto SDL_VIDEODRIVER=wayland,x11 _JAVA_AWT_WM_NONREPARENTING=1
 export XDG_DATA_DIRS="/usr/share/nexos:$HOME/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share"
-export XCURSOR_THEME=Nexos XCURSOR_SIZE=24 PATH="$HOME/.local/bin:$PATH"
+export XCURSOR_THEME=Nexos XCURSOR_SIZE=$(jq -r '.cursorSize // 24' "$HOME/.config/nexos/settings.json" 2>/dev/null || echo 24) PATH="$HOME/.local/bin:$PATH"
 [ -f /etc/default/locale ] && . /etc/default/locale && export LANG LANGUAGE
 cd "$HOME" || exit 1
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
@@ -27,7 +27,7 @@ if [ -n "$VM" ]; then
   done
   export NEXOS_MODES
 fi
-export WLR_RENDERER_ALLOW_SOFTWARE=1 MALLOC_ARENA_MAX=2
+export WLR_RENDERER_ALLOW_SOFTWARE=1 MALLOC_ARENA_MAX=2 QT_WAYLAND_FRAME_CALLBACK_TIMEOUT=3000
 GPU=$(nexos probe-gl 2>/dev/null)
 case "$GPU" in ""|none|*llvmpipe*|*softpipe*) SOFT=1;; *) SOFT=0;; esac
 grep -qw nexos.safe /proc/cmdline && SAFE=1 || SAFE=0

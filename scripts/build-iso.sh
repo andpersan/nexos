@@ -40,7 +40,7 @@ in_ bash -euc '
   mkdir -p /etc/sudoers.d /etc/polkit-1/rules.d; echo "nexos ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/nexos-live; chmod 440 /etc/sudoers.d/nexos-live
   for d in /usr/lib/os-release /etc/issue; do dpkg-divert --quiet --add --rename --divert $d.debian $d; done
   cp /usr/lib/nexos/os-release /usr/lib/os-release; ln -sf ../usr/lib/os-release /etc/os-release; echo "Nexos \\n \\l" > /etc/issue; : > /etc/motd
-  systemctl enable greetd NetworkManager bluetooth systemd-timesyncd >/dev/null 2>&1; systemctl set-default graphical.target >/dev/null 2>&1; systemctl disable waydroid-container dnsmasq lxc lxc-net NetworkManager-wait-online >/dev/null 2>&1 || true; systemctl mask lxc-net lxc >/dev/null 2>&1 || true
+  systemctl enable greetd NetworkManager bluetooth systemd-timesyncd >/dev/null 2>&1; systemctl set-default graphical.target >/dev/null 2>&1; systemctl disable accounts-daemon udisks2 lxc-monitord waydroid-container dnsmasq lxc lxc-net NetworkManager-wait-online >/dev/null 2>&1 || true; systemctl mask lxc-net lxc >/dev/null 2>&1 || true
   systemctl --global enable pipewire pipewire-pulse wireplumber >/dev/null 2>&1 || true; systemctl --global mask filter-chain.service mpris-proxy.service >/dev/null 2>&1 || true
   sed -i "s/^quiet_boot=\"0\"/quiet_boot=\"1\"/" /etc/grub.d/10_linux
   sed -i "s/GRUB_DISTRIBUTOR} GNU.Linux\"/GRUB_DISTRIBUTOR}\"/" /etc/grub.d/10_linux
@@ -50,7 +50,7 @@ in_ bash -euc '
   mkdir -p /etc/initramfs-tools/conf.d; echo "FRAMEBUFFER=y" > /etc/initramfs-tools/conf.d/nexos; echo "COMPRESS=zstd" >> /etc/initramfs-tools/conf.d/nexos
   grep -q vmwgfx /etc/initramfs-tools/modules || printf "vmwgfx\nvboxvideo\nvirtio_gpu\nbochs\nsimpledrm\n" >> /etc/initramfs-tools/modules
   update-initramfs -c -k all >/tmp/ir.log 2>&1 || update-initramfs -u -k all >/tmp/ir.log 2>&1; tail -2 /tmp/ir.log
-  apt-get -y autoremove --purge >/dev/null; apt-get clean; rm -rf /var/lib/apt/lists/* /var/cache/{debconf/*-old,fontconfig/*,man} /var/log/*.log /var/log/apt/* /root/.bash_history /usr/share/doc-base; fc-cache -f; : > /etc/machine-id; rm -f /var/lib/dbus/machine-id
+  apt-get -y autoremove --purge >/dev/null; apt-get clean; rm -rf /var/lib/apt/lists/* /var/cache/{debconf/*-old,fontconfig/*,man} /var/log/*.log /var/log/apt/* /root/.bash_history /usr/share/doc-base; fc-cache -f; touch /etc/.updated /var/.updated; : > /etc/machine-id; rm -f /var/lib/dbus/machine-id
 '
 unmount
 : > $R/etc/resolv.conf   # the network fills this in
