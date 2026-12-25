@@ -58,6 +58,7 @@ unmount
 rm -rf $I; mkdir -p $I/{live,boot/grub/fonts,boot/grub/theme,EFI/BOOT,EFI/debian,.disk}
 K=$(ls $R/boot/vmlinuz-* | sort -V | tail -1); cp $K $I/live/vmlinuz; cp ${K/vmlinuz/initrd.img} $I/live/initrd
 echo "Nexos $V $(date +%F)" > $I/.disk/info
+chown root:root $R   # on GitHub this folder belongs to the build account, and it becomes /
 mksquashfs $R $I/live/filesystem.squashfs -noappend -comp zstd -Xcompression-level ${ZL:-19} -b 1M -no-progress -wildcards -e 'boot/initrd.img*' 'proc/*' 'sys/*' 'dev/*' 'run/*' 'tmp/*' 'usr/bin/qemu*' | grep -E "^Filesystem size|Exportable" || true
 G=$I/boot/grub; cp $R/usr/share/grub/themes/nexos/* $G/theme/; mv $G/theme/*.pf2 $G/fonts/; cp $R/usr/share/grub/unicode.pf2 $G/fonts/ 2>/dev/null || true
 mkdir -p $G/i386-pc $G/x86_64-efi; cp $R/usr/lib/grub/i386-pc/*.{mod,lst} $G/i386-pc/; cp $R/usr/lib/grub/x86_64-efi/*.{mod,lst} $G/x86_64-efi/
@@ -81,11 +82,16 @@ set theme=/boot/grub/theme/theme.txt
 background_color "#0A1020"
 set gfxpayload=keep
 set opts="boot=live quiet splash loglevel=3 vt.global_cursor_default=0"
-menuentry "Start Nexos" { linux /live/vmlinuz $opts
+# VirtualBox sometimes loses a wake-up signal between processor cores and Linux freezes while starting; see /etc/default/grub.d/nexos.cfg
+insmod smbios
+smbios --type 1 --get-string 5 --set product
+set vb=""
+if [ "$product" = "VirtualBox" ]; then set vb="nox2apic rcupdate.rcu_normal=1"; fi
+menuentry "Start Nexos" { linux /live/vmlinuz $opts $vb
   initrd /live/initrd }
-menuentry "Start Nexos (simple graphics)" { linux /live/vmlinuz $opts nexos.safe nomodeset
+menuentry "Start Nexos (simple graphics)" { linux /live/vmlinuz $opts $vb nexos.safe nomodeset
   initrd /live/initrd }
-menuentry "Start Nexos (show messages)" { linux /live/vmlinuz boot=live
+menuentry "Start Nexos (show messages)" { linux /live/vmlinuz boot=live $vb
   initrd /live/initrd }
 if [ "$grub_platform" = "efi" ]; then
   menuentry "Computer setup (UEFI)" { fwsetup }
