@@ -1,3 +1,4 @@
+- Apps you install from the Store now show up in Apps and search right away. Before, you had to sign out and in first.
 - Much lighter: without a 3D graphics card (like in VirtualBox), Nexos kept redrawing the screen even when nothing happened. Now it rests. Nexos apps open faster and use about a third of the memory.
 - New Task Manager (Ctrl + Shift + Esc): your apps grouped with everything they run, live graphs, search, pause, end task, and a list of apps that start by themselves.
 - Looks: change the whole desktop with one click, or save your own.

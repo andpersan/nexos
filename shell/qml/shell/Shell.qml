@@ -58,6 +58,7 @@ QtObject {
         case "close": closeAll(); break
         case "overview": closeAll(); Sys.wm("scale/toggle"); break
         case "desktop": { closeAll(); const any = Windows.list.some(x => !x.minimized); for (const x of Windows.list) x.setMinimized(any); break }
+        case "apps": Apps.refresh(); break
         case "next-wallpaper": nextPaper(); break
         case "monitor": Sys.spawn(["nexos", "monitor"]); break
         case "intro": intro.play(); break

@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
+#include <QIcon>
 #include <QLocale>
 #include <QProcess>
 #include <QRandomGenerator>
@@ -60,8 +61,14 @@ void Apps::scan()
     if (!m_watch.directories().isEmpty()) m_watch.removePaths(m_watch.directories());
     for (const auto &d : dirs()) {
         QDir dir(d);
-        if (!dir.exists()) continue;
-        m_watch.addPath(d);
+        if (!dir.exists()) {
+            // The Store makes its folder with the very first app. Until then, watch the closest folder that is there, so that moment isn't missed.
+            QString up = d;
+            while (up.size() > 1 && !QFileInfo(up).isDir()) up = QFileInfo(up).path();
+            if (up != "/" && !m_watch.directories().contains(up)) m_watch.addPath(up);
+            continue;
+        }
+        if (!m_watch.directories().contains(d)) m_watch.addPath(d);
         QDirIterator walk(d, {"*.desktop"}, QDir::Files | QDir::Dirs | QDir::AllDirs | QDir::NoDotAndDotDot, QDirIterator::Subdirectories); // Wine puts its entries in subfolders
         while (walk.hasNext()) {
             walk.next();
@@ -73,6 +80,7 @@ void Apps::scan()
             by[id] = m; // remembered even when hidden so a user file can hide a system one
         }
     }
+    const auto before = m_byId;
     m_byId.clear(); m_byClass.clear(); m_list.clear();
     for (auto it = by.begin(); it != by.end(); ++it) {
         if (it->isEmpty()) continue;
@@ -81,6 +89,8 @@ void Apps::scan()
         if (!it->value("hidden").toBool()) m_list << *it;
     }
     std::sort(m_list.begin(), m_list.end(), [](const QVariant &a, const QVariant &b) { return a.toMap()["name"].toString().compare(b.toMap()["name"].toString(), Qt::CaseInsensitive) < 0; });
+    if (m_byId == before) return;
+    if (!before.isEmpty()) QIcon::setThemeSearchPaths(QIcon::themeSearchPaths()); // new apps bring new icon folders: look again
     emit changed();
 }
 QString Apps::idForWindow(const QString &app) const

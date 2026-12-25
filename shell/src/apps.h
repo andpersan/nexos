@@ -20,6 +20,7 @@ public:
     Q_INVOKABLE bool addStartup(const QString &id) const;
     Q_INVOKABLE void removeStartup(const QString &file) const;
     void runStartup() const;
+    Q_INVOKABLE void refresh() { scan(); }   // look for new apps right now
     Q_INVOKABLE QVariantList search(const QString &q, int limit = 8) const;
 signals:
     void changed();

@@ -21,13 +21,14 @@ AppWindow {
     }
     function search(s) { if (!s.trim()) { open(tab); return } loading = true; get("search", d => { loading = false; if (q.text === s) list = d ? d.hits.map(norm) : [] }, { query: s, filters: [] }) }
     function view(a) { detail = a; if (!a.desc || !a.shots.length) get("appstream/" + a.id, d => { const n = norm(d); if (n && detail && detail.id === a.id) detail = n }) }
+    function start(id) { if (!Apps.launch(id)) { Apps.refresh(); if (!Apps.launch(id)) Sys.spawn(["flatpak", "run", id]) } }
     function job(id, v) { const j = Object.assign({}, jobs); if (v) j[id] = v; else delete j[id]; jobs = j }
     function install(a, remove) {
         if (jobs[a.id]) return; job(a.id, { p: 0, t: remove ? "Removing" : "Getting ready" })
         const cmd = remove ? "flatpak uninstall --user -y --noninteractive " + a.id : "flatpak remote-add --user --if-not-exists flathub /etc/flatpak/remotes.d/flathub.flatpakrepo && flatpak install --user -y flathub " + a.id
         let log = ""
         Sys.stream(["script", "-qefc", cmd, "/dev/null"], t => { log = (log + t).slice(-3000); const m = t.match(/(\d{1,3})%/g); const n = t.match(/(\d+)\/(\d+)/); if (m || n) { const o = jobs[a.id] || {}; job(a.id, { p: m ? parseInt(m[m.length - 1]) / 100 : o.p, t: (n ? n[1] + " of " + n[2] : o.t) || "Installing" }) } }, c => {
-            job(a.id, null); mineList(); if (c) Sys.run(["notify-send", "-a", "Store", "-i", "nexos-store", (remove ? "Couldn't remove " : "Couldn't install ") + a.name, /space/i.test(log) ? "There isn't enough free space." : /resolve|network|connect/i.test(log) ? "Check your internet and try again." : log.replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "").trim().split("\n").pop().slice(0, 140)]); else if (!remove) Sys.run(["notify-send", "-a", "Store", "-i", "nexos-store", a.name + " is installed", "Find it in Apps."]) })
+            job(a.id, null); mineList(); Apps.refresh(); Sys.run(["nexos", "msg", "apps"]); if (c) Sys.run(["notify-send", "-a", "Store", "-i", "nexos-store", (remove ? "Couldn't remove " : "Couldn't install ") + a.name, /space/i.test(log) ? "There isn't enough free space." : /resolve|network|connect/i.test(log) ? "Check your internet and try again." : log.replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "").trim().split("\n").pop().slice(0, 140)]); else if (!remove) Sys.run(["notify-send", "-a", "Store", "-i", "nexos-store", a.name + " is installed", "Find it in Apps."]) })
     }
     Component.onCompleted: { mineList(); open(tab) }
     Rectangle { id: side; width: 206; height: parent.height; color: Theme.side; Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Theme.line } MouseArea { anchors.fill: parent; onPressed: w.startSystemMove() }
@@ -35,7 +36,7 @@ AppWindow {
         Column { x: 10; y: 92; width: parent.width - 20; spacing: 2; Repeater { model: w.tabs; Item { id: ti; required property var modelData; width: parent.width; height: modelData.length ? 34 : 14
             Rectangle { visible: ti.modelData.length > 0; anchors.fill: parent; radius: 8; readonly property bool on: w.tab === ti.modelData[0]; color: on ? Theme.accent : tm.containsMouse ? Theme.hover : "transparent"; Sym { x: 10; anchors.verticalCenter: parent.verticalCenter; name: ti.modelData[2] || ""; s: 17; color: parent.on ? "#FFFFFF" : Theme.accent } Txt { x: 37; height: parent.height; text: ti.modelData[1] || ""; font.weight: Font.Medium; color: parent.on ? "#FFFFFF" : Theme.text } MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; onClicked: w.open(ti.modelData[0]) } } } } } }
     component Get: Item { id: g; property var app; readonly property var j: w.jobs[app.id]; readonly property bool have: !!w.installed[app.id]; width: 86; height: 28
-        Btn { visible: !g.j; anchors.fill: parent; text: g.have ? "Open" : "Get"; primary: !g.have; onClicked: g.have ? Apps.launch(g.app.id) : w.install(g.app) }
+        Btn { visible: !g.j; anchors.fill: parent; text: g.have ? "Open" : "Get"; primary: !g.have; onClicked: g.have ? w.start(g.app.id) : w.install(g.app) }
         Column { visible: !!g.j; anchors.fill: parent; spacing: 4; Txt { width: parent.width; horizontalAlignment: Text.AlignHCenter; font.pixelSize: 11; color: Theme.sub; text: g.j ? g.j.t : "" } Bar { width: parent.width; value: g.j ? g.j.p : 0; busy: g.j ? !g.j.p : false } } }
     Item { x: side.width; width: parent.width - x; height: parent.height
         // ---- lists
