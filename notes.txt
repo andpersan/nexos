@@ -1,0 +1,4 @@
+- Meet Nesu, your assistant. Click its icon at the top or press Super + N, and ask it to open apps, change settings, set timers, alarms and reminders, write notes, look things up, tell the weather, or set up your computer with you.
+- Say "Hey Nesu" and just talk. Turn it on in Settings > Nesu. It gets its voice once (about 135 MB), then understands you without sending your voice anywhere.
+- Call and text your friends with your own number. Link your phone in Settings > Phone: Android over Wi-Fi with the free app KDE Connect, iPhone or Android over Bluetooth.
+- A new Phone app with your messages, calls and contacts. Nesu can use it too: "Text Mom I'm on my way".

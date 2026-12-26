@@ -1,0 +1,9 @@
+Origin: Nexos
+Label: Nexos
+Suite: stable
+Codename: nexos
+Architectures: amd64
+Date: Sat, 26 Dec 2026 09:43:34 +0000
+Description: New versions of Nexos
+SHA256:
+ 6a104ca73c42e8fcec230f624e1b3b26b2d0802ee048ec033d9f2dcca8331e8e 1815 Packages
