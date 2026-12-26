@@ -1,0 +1,10 @@
+#!/bin/sh
+# nexos-record full|area [computer|mic]    films the screen until it gets a SIGINT. Prints the file.
+D="$(xdg-user-dir VIDEOS 2>/dev/null || echo "$HOME/Videos")/Screen Recordings"; mkdir -p "$D"; F="$D/Recording $(date '+%Y-%m-%d at %H.%M.%S').mp4"
+if [ "$1" = area ]; then
+  G=$(slurp -b 0A102066 -c EB4D4BFF -s 00000000 -w 2 -f '%x %y %w %h') || { echo CANCELLED; exit 0; }
+  set -- area "$2" $G; G="$3,$4 $(($5 / 2 * 2))x$(($6 / 2 * 2))"; [ "$5" -ge 16 ] && [ "$6" -ge 16 ] || { echo CANCELLED; exit 0; }; sleep 0.2
+else G=; O=$(wlr-randr --json 2>/dev/null | jq -r '[.[] | select(.enabled)][0].name // empty'); fi
+case "$2" in computer) A="-a$(pactl get-default-sink).monitor";; mic) A="-a$(pactl get-default-source)";; *) A=;; esac
+echo "PID $$"; echo "FILE $F"
+exec wf-recorder -y -f "$F" ${G:+-g "$G"} ${O:+-o "$O"} -c libx264 -x yuv420p -r 30 -p preset=ultrafast -p crf=24 ${A:+"$A"} </dev/null

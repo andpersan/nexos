@@ -20,7 +20,7 @@ Item {
             DragHandler { id: dg; cursorShape: Qt.ClosedHandCursor; onActiveChanged: if (!active) g.put(h.index, { x: h.x / g.width, y: h.y / g.height }) }
             TapHandler { acceptedButtons: Qt.RightButton; onTapped: p => { const m = h.mapToItem(g, p.position.x, p.position.y); g.shell.toggle("widget", m.x, { x: m.x, y: m.y, i: h.index }) } } } }
     Component { id: cClock; Column { width: 330; spacing: -4
-        readonly property color fg: Sys.lightTop(Theme.wallpaper) < .62 || Theme.dark ? "#FFFFFF" : "#1B2333"
+        readonly property color fg: Sys.lightTop(Theme.paperNow) < .62 || Theme.dark ? "#FFFFFF" : "#1B2333"
         Text { anchors.horizontalCenter: parent.horizontalCenter; text: Sys.fmt(Sys.now, Config.clock24 ? "HH:mm" : "h:mm"); color: parent.fg; font.family: Theme.font; font.pixelSize: 96; font.weight: Font.Bold }
         Text { anchors.horizontalCenter: parent.horizontalCenter; text: Sys.fmt(Sys.now, "dddd, MMMM d"); color: Theme.a(parent.fg, .86); font.family: Theme.font; font.pixelSize: 21; font.weight: Font.Medium } } }
     Component { id: cAnalog; Item { width: 176; height: 176; id: an; readonly property date t: Sys.now

@@ -31,6 +31,24 @@ UPDATES
 -------
 Nexos tells you when a new version is out. Install it in Settings > Updates.
 
+MOVING YOUR FILES FROM ANOTHER COMPUTER
+---------------------------------------
+You need a USB stick or a hard drive.
+From Windows: run "Nexos.Transfer.exe" on the Windows PC (it's on the same page
+as Nexos) and let it pack your files onto the drive. Then plug the drive into
+the Nexos computer and open Transfer > "Get my things from another computer".
+From Nexos: open Transfer > "Take my things to another computer". The Windows
+program is put on the drive too, so on a Windows PC you can open the drive,
+start it, and get back only what you tick.
+If Windows shows a blue warning, click "More info", then "Run anyway".
+In VirtualBox: Devices > USB, then tick the stick.
+
+BACKUPS AND PASSWORDS
+---------------------
+Backups saves your files to another drive by itself while it's plugged in.
+Passwords locks everything with one main password. Nobody can reset it, not
+even Nexos, so write it down somewhere safe.
+
 NESU, THE ASSISTANT
 -------------------
 Click its icon at the top right or press Super+N and type or say what you
@@ -67,6 +85,8 @@ Super+N      Nesu              Super+T    terminal
 Super+Q      close             Super+M    minimize
 Super+arrows half screen       Super+L    lock
 Super+Shift+4  picture of part of the screen
+Super+Shift+5  pictures and films of the screen
+Super+V      things you copied  Super+.    emoji
 In VirtualBox, Windows may catch the Super key. Input > Keyboard >
 Keyboard Settings has "Auto Capture Keyboard".
 

@@ -49,6 +49,6 @@ Glass {
                 Tile { required property var modelData; Layout.fillWidth: true; implicitHeight: 58; color: modelData[2] === "night" && Config.nightLight ? Theme.warn : q.pressed ? Theme.press : Theme.tile
                     readonly property color fg: modelData[2] === "night" && Config.nightLight ? "#FFFFFF" : Theme.text
                     Sym { anchors.horizontalCenter: parent.horizontalCenter; y: 10; name: modelData[0]; s: 20; color: parent.fg } Txt { y: 34; width: parent.width; horizontalAlignment: Text.AlignHCenter; text: modelData[1] || ""; font.pixelSize: 11; font.weight: Font.Medium; color: parent.fg }
-                    MouseArea { id: q; anchors.fill: parent; onClicked: { const a = modelData[2]; if (a === "night") { Config.set("nightLight", !Config.nightLight); return } c.shell.popup = ""; if (a === "shot") Sys.spawn(["sh", "-c", "sleep 0.4; nexos-screenshot area"]); else if (a === "lock") c.shell.lock(); else c.shell.power = "shutdown" } } } } }
+                    MouseArea { id: q; anchors.fill: parent; onClicked: { const a = modelData[2]; if (a === "night") { Config.set("nightLight", !Config.nightLight); return } c.shell.popup = ""; if (a === "shot") c.shell.sheet("shotbar"); else if (a === "lock") c.shell.lock(); else c.shell.power = "shutdown" } } } } }
     }
 }

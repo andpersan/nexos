@@ -1,11 +1,18 @@
 // nexos <mode>: every part of the Nexos desktop lives in this one small program.
 #include "apps.h"
+#include "clips.h"
 #include "config.h"
 #include "greetd.h"
 #include "icons.h"
 #include "notifs.h"
 #include "paint.h"
 #include "phone.h"
+#include "camera.h"
+#include "keep.h"
+#include "memo.h"
+#include "saver.h"
+#include "sketch.h"
+#include "vault.h"
 #include "sys.h"
 #include "tasks.h"
 #include "voice.h"
@@ -109,6 +116,8 @@ int main(int argc, char **argv)
     if (mode == "msg") return sendTo("shell", rest) ? 0 : 1;
     if (mode == "probe-gl") return probeGl();
     if (mode == "lockimage") return lockImage(argc, argv);
+    if (mode == "clip") return runClip(argc, argv);
+    if (mode == "rects") return runRects();
     if (mode == "voice") return runVoice(argc, argv);
     if (mode == "phone-link") return runPhoneLink(argc, argv);
     const bool app = mode != "shell" && mode != "greeter" && mode != "apply" && mode != "launch" && mode != "autostart";
@@ -172,6 +181,13 @@ int main(int argc, char **argv)
     qmlRegisterType<Iris>("Nexos.Native", 1, 0, "Iris");
     qmlRegisterType<Graph>("Nexos.Native", 1, 0, "Graph");
     qmlRegisterType<Tasks>("Nexos.Native", 1, 0, "Tasks");
+    qmlRegisterType<SaverArt>("Nexos.Native", 1, 0, "SaverArt");
+    qmlRegisterType<WatchFile>("Nexos.Native", 1, 0, "WatchFile");
+    qmlRegisterType<NoteTool>("Nexos.Native", 1, 0, "NoteTool");
+    qmlRegisterType<Camera>("Nexos.Native", 1, 0, "Webcam");
+    qmlRegisterType<Memo>("Nexos.Native", 1, 0, "Memo");
+    qmlRegisterType<Vault>("Nexos.Native", 1, 0, "Vault");
+    qmlRegisterType<Sketch>("Nexos.Native", 1, 0, "Sketch");
     qmlRegisterType<Voice>("Nexos.Native", 1, 0, "Voice");
     qmlRegisterType<Phone>("Nexos.Native", 1, 0, "Phone");
     auto *x = e.rootContext();

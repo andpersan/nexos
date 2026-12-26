@@ -1,0 +1,128 @@
+#!/usr/bin/python3 -I
+"""Shows an Android phone in a window and lets you use it, with scrcpy and adb from Debian.
+  nexos-mirror state               is everything there, and which phones can be reached
+  nexos-mirror qr <picture>        makes a code for the phone to scan, then waits for it
+  nexos-mirror pair <address:port> <code>
+  nexos-mirror show <serial> <title> [scrcpy options]"""
+import hashlib, json, os, re, secrets, shutil, socket, struct, subprocess, sys, time
+def say(**o): print(json.dumps(o, ensure_ascii=False), flush=True)
+def run(*c, t=20):
+    try: p = subprocess.run(c, capture_output=True, text=True, timeout=t, stdin=subprocess.DEVNULL); return p.returncode, (p.stdout + p.stderr).strip()
+    except (OSError, subprocess.TimeoutExpired) as e: return 1, str(e)
+def adb(*c, t=20): return run("adb", *c, t=t)
+def addresses():
+    try: return [a["local"] for i in json.loads(run("ip", "-j", "-4", "addr")[1]) if "UP" in i.get("flags", []) and i["ifname"] != "lo" and not i["ifname"].startswith("waydroid") for a in i.get("addr_info", [])]
+    except ValueError: return []
+# ---------------------------------------------------------------- what phones announce on the network (mDNS, RFC 6762)
+CONNECT, PAIR = "_adb-tls-connect._tcp.local", "_adb-tls-pairing._tcp.local"
+def query(names):
+    q = b"".join(b"".join(bytes([len(p)]) + p.encode() for p in n.split(".")) + b"\0" + struct.pack(">HH", 12, 0x8001) for n in names); return struct.pack(">6H", 0, 0, len(names), 0, 0, 0) + q
+def name(d, i):
+    o = []; end = None; hops = 0
+    while True:
+        n = d[i]
+        if n == 0: i += 1; break
+        if n & 0xC0 == 0xC0:
+            if end is None: end = i + 2
+            i = (n & 0x3F) << 8 | d[i + 1]; hops += 1
+            if hops > 20: raise ValueError
+            continue
+        o.append(d[i + 1:i + 1 + n].decode("utf-8", "replace")); i += 1 + n
+    return ".".join(o), end if end is not None else i
+def parse(d, found):
+    _, _, qd, an, ns, ar = struct.unpack(">6H", d[:12]); i = 12
+    for _ in range(qd): _, i = name(d, i); i += 4
+    for _ in range(an + ns + ar):
+        n, i = name(d, i); ty, _, _, l = struct.unpack(">HHIH", d[i:i + 10]); i += 10
+        if ty == 33: found["srv"][n] = (struct.unpack(">H", d[i + 4:i + 6])[0], name(d, i + 6)[0])
+        elif ty == 1 and l == 4: found["a"][n] = socket.inet_ntoa(d[i:i + 4])
+        i += l
+def around(secs, names=(CONNECT, PAIR), until=None):
+    """{ instance name: (type, address, port) }"""
+    socks = []; got = {}
+    for a in addresses():
+        try: s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton(a)); s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 255); s.bind((a, 0)); s.setblocking(False); socks.append(s)
+        except OSError: pass
+    end = time.monotonic() + secs; ask = 0; found = dict(srv={}, a={})
+    while time.monotonic() < end and socks:
+        if time.monotonic() > ask:
+            ask = time.monotonic() + 1
+            for s in socks:
+                try: s.sendto(query(names), ("224.0.0.251", 5353))
+                except OSError: pass
+        for s in socks:
+            try:
+                while True:
+                    d, (ip, _) = s.recvfrom(9000)
+                    try: parse(d, found)
+                    except (ValueError, IndexError, struct.error): continue
+                    for n, (port, host) in found["srv"].items():
+                        for t in names:
+                            if n.endswith("." + t): got[n[:-len(t) - 1]] = (t, found["a"].get(host, ip), port)
+            except (BlockingIOError, OSError): pass
+        if until and until(got): break
+        time.sleep(.05)
+    for s in socks: s.close()
+    return got
+# ---------------------------------------------------------------- phones
+def phones():
+    l = []; seen = {}
+    for x in adb("devices", "-l")[1].splitlines()[1:]:
+        m = re.match(r"(\S+)\s+(device|unauthorized|offline|no permissions\S*|authorizing|connecting)\b(.*)", x)
+        if not m: continue
+        serial, state, rest = m.groups(); model = re.search(r"model:(\S+)", rest); hw = serial; nice = (model.group(1).replace("_", " ") if model else "Phone")
+        if state == "device":
+            o = adb("-s", serial, "shell", "getprop ro.serialno; getprop ro.product.manufacturer; getprop ro.product.marketname; getprop ro.build.version.release; getprop ro.build.version.sdk", t=8)[1].splitlines() + [""] * 5
+            hw = o[0] or serial; nice = o[2] or (nice if nice.lower().startswith(o[1].lower()) else (o[1].title() + " " + nice).strip()); sdk = int(o[4]) if o[4].isdigit() else 0
+        else: sdk = 0; o = [""] * 5
+        wifi = ":" in serial or "._adb-tls" in serial; d = dict(serial=serial, name=nice, state="ok" if state == "device" else "allow" if state in ("unauthorized", "authorizing") else "usb" if state.startswith("no perm") else "wait", wifi=wifi, android=o[3], sdk=sdk)
+        if hw in seen and not (seen[hw]["wifi"] and not wifi): continue   # the same phone twice: the cable is faster
+        if hw in seen: l.remove(seen[hw])
+        seen[hw] = d; l.append(d)
+    return l
+def reach(secs=1.5): # paired phones come back by themselves
+    for n, (t, ip, port) in around(secs, (CONNECT,)).items(): adb("connect", f"{ip}:{port}", t=6)
+def server(): # the part that runs on the phone has to be from the same version
+    f = os.environ.get("NEXOS_SCRCPY_SERVER")
+    if f: return os.path.exists(f)
+    try: want = re.search(r"^SHA256=(\w{64})", open("/usr/libexec/scrcpy-update-server").read(), re.M); have = hashlib.sha256(open("/usr/share/scrcpy/scrcpy-server", "rb").read()).hexdigest(); return not want or have == want.group(1)
+    except OSError: return False
+def state():
+    tool = bool(shutil.which("scrcpy") and shutil.which("adb") and server())
+    if not tool: say(tool=False, phones=[]); return
+    mine = "started successfully" in adb("start-server")[1]; l = phones()
+    if not any(p["state"] == "ok" for p in l): reach(); l = phones()
+    say(tool=True, phones=l, net=bool(addresses()), mine=mine)
+def qr(picture):
+    n = "nexos-" + "".join(secrets.choice("abcdefghijkmnpqrstuvwxyz23456789") for _ in range(8)); pw = "".join(secrets.choice("abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(12))
+    old = os.umask(0o077); c, e = run("qrencode", "-o", picture, "-s", "10", "-m", "2", "-l", "M", f"WIFI:T:ADB;S:{n};P:{pw};;"); os.umask(old)
+    if c: say(error="qr"); return 1
+    say(qr=picture); adb("start-server"); got = around(180, (PAIR,), lambda g: n in g)
+    try: os.remove(picture)
+    except OSError: pass
+    if n not in got: say(error="late"); return 1
+    say(scanned=True); return pair(f"{got[n][1]}:{got[n][2]}", pw)
+def pair(at, code):
+    before = {p["serial"] for p in phones() if p["state"] == "ok"}; c, o = adb("pair", at, code, t=25)
+    if c or "Successfully paired" not in o: say(error="code" if "password" in o.lower() or "Failed" in o else "reach", why=o.split("\n")[-1][:160]); return 1
+    say(paired=True); ip = at.rsplit(":", 1)[0]; end = time.monotonic() + 15
+    while time.monotonic() < end:
+        for n, (t, a, port) in around(1.2, (CONNECT,)).items():
+            if a == ip: adb("connect", f"{a}:{port}", t=6)
+        l = [p for p in phones() if p["state"] == "ok"]; new = [p for p in l if p["serial"] not in before] or [p for p in l if p["serial"].startswith(ip)]
+        if new: say(phone=new[0]); return 0
+    say(error="connect"); return 1
+def show(serial, title, opts):
+    env = dict(os.environ); env.setdefault("SDL_VIDEODRIVER", "wayland,x11"); env["SDL_VIDEO_WAYLAND_WMCLASS"] = env["SDL_VIDEO_X11_WMCLASS"] = "org.nexos.mirror-phone"
+    p = subprocess.Popen(["scrcpy", "-s", serial, "--window-title", title, "--disable-screensaver", *opts], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True); last = []
+    import signal; signal.signal(signal.SIGTERM, lambda *_: p.terminate())
+    for l in p.stdout:
+        l = l.strip(); last = (last + [l])[-6:]
+        if "Texture:" in l or "Renderer:" in l or "Initial texture" in l: say(up=True)
+    c = p.wait(); say(end=c, why="" if c == 0 else next((x for x in reversed(last) if "ERROR" in x), last[-1] if last else "")[:200]); return 0
+a = sys.argv[1:]
+if a[:1] == ["state"]: state()
+elif a[:1] == ["qr"] and len(a) == 2: sys.exit(qr(a[1]))
+elif a[:1] == ["pair"] and len(a) == 3 and re.fullmatch(r"[\w.:-]+:\d+", a[1]) and re.fullmatch(r"\w{4,20}", a[2]): sys.exit(pair(a[1], a[2]))
+elif a[:1] == ["show"] and len(a) > 2 and not a[1].startswith("-"): sys.exit(show(a[1], a[2], a[3:]))
+else: print(__doc__); sys.exit(2)

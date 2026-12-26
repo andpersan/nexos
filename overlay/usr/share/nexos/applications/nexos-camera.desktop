@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Camera
+Comment=Take pictures and videos
+Exec=nexos camera
+Icon=nexos-camera
+Categories=Graphics;AudioVideo;
+Keywords=webcam;photo;video;selfie;
+StartupWMClass=org.nexos.camera

@@ -28,12 +28,19 @@ case "${1:-}" in
   android-service) systemctl enable --now waydroid-container;;
   android-remove) systemctl disable --now waydroid-container; umount -l /var/lib/waydroid/rootfs 2>/dev/null; rm -rf /var/lib/waydroid /home/*/.local/share/waydroid;;
   wine-install) dpkg --add-architecture i386; refresh && $APT --no-install-recommends install wine wine64 wine32:i386 winetricks fonts-liberation fonts-roboto-unhinted fonts-croscore libvulkan1:i386 mesa-vulkan-drivers:i386 libgl1-mesa-dri:i386 cabextract;;
+  mirror-install) # scrcpy comes from Debian's backports. They rank below everything else, so nothing but scrcpy is taken from there.
+    printf '# For Phone Screen (scrcpy)\nTypes: deb\nURIs: http://deb.debian.org/debian\nSuites: trixie-backports\nComponents: main contrib\nSigned-By: /usr/share/keyrings/debian-archive-keyring.gpg\n' > /etc/apt/sources.list.d/nexos-backports.sources
+    # Its package fetches one more file while it's being installed. If that failed, every later system update would fail too, so it's done apart.
+    echo "scrcpy scrcpy/update_server boolean false" | debconf-set-selections; refresh
+    $APT --no-install-recommends install adb qrencode curl ca-certificates scrcpy/trixie-backports || { [ -x /usr/bin/scrcpy ] || rm -f /etc/apt/sources.list.d/nexos-backports.sources; echo "The download didn't finish. Check your internet and try again."; exit 1; }
+    /usr/libexec/scrcpy-update-server || { sleep 3; /usr/libexec/scrcpy-update-server; } || { echo "One part couldn't be downloaded. Try again later."; exit 1; };;
+  mirror-remove) $APT purge scrcpy; rm -f /etc/apt/sources.list.d/nexos-backports.sources; $APT autoremove;;
   wine-remove) $APT purge 'wine*' winetricks && $APT autoremove;;
   deb-install) F=$(readlink -f "${2:-}"); case "$F" in *.deb) [ -f "$F" ] || exit 1; T=$(mktemp -d); cp "$F" "$T/app.deb"; chmod -R a+rX "$T"; refresh; $APT install "$T/app.deb"; R=$?; rm -rf "$T"; exit $R;; *) exit 1;; esac;;
   deb-remove) [[ "${2:-}" =~ ^[a-z0-9][a-z0-9+.-]+$ ]] || exit 1; case "$2" in nexos*|wayfire|systemd*|linux-image*|libc6|bash|sudo|greetd|firefox-esr-l10n) echo "That is part of Nexos."; exit 1;; esac; $APT purge "$2" && $APT autoremove;;
   pkg-install) shift; for p; do [[ "$p" =~ ^[a-z0-9][a-z0-9+.:-]+$ ]] || exit 1; done; refresh; $APT install "$@";;
   check) refresh || exit 1; apt-get -s full-upgrade | grep -c '^Inst' || true;;
-  update) refresh && $APT full-upgrade && $APT autoremove && apt-get clean;;
+  update) refresh && $APT full-upgrade && $APT autoremove && apt-get clean || exit 1; [ -x /usr/libexec/scrcpy-update-server ] && /usr/libexec/scrcpy-update-server >/dev/null 2>&1; exit 0;;
   timezone) [ -f "/usr/share/zoneinfo/${2:-}" ] && [[ "$2" =~ ^[A-Za-z0-9_+/-]+$ ]] && timedatectl set-timezone "$2";;
   keyboard) [[ "${2:-}" =~ ^[a-z]{2,8}$ ]] && sed -i "s/^XKBLAYOUT=.*/XKBLAYOUT=\"$2\"/" /etc/default/keyboard;;
   hostname) [[ "${2:-}" =~ ^[a-zA-Z0-9][a-zA-Z0-9-]{0,62}$ ]] && hostnamectl set-hostname "$2" && sed -i "s/^127\.0\.1\.1.*/127.0.1.1\t$2/" /etc/hosts;;

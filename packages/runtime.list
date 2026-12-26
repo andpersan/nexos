@@ -13,7 +13,7 @@ libgl1-mesa-dri libegl1 libgles2 mesa-vulkan-drivers mesa-va-drivers xwayland wa
 pipewire pipewire-pulse pipewire-alsa wireplumber alsa-ucm-conf libspa-0.2-bluetooth rtkit pulseaudio-utils bluez bluez-obexd
 # --- desktop plumbing
 greetd polkitd pkexec mate-polkit xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-wlr xdg-utils xdg-user-dirs
-upower playerctl power-profiles-daemon brightnessctl swayidle swaylock grim slurp wl-clipboard wtype wlr-randr wlsunset libnotify-bin dconf-cli
+upower playerctl power-profiles-daemon brightnessctl swayidle swaylock grim slurp wf-recorder ffmpeg libsodium23 restic wl-clipboard wtype wlr-randr wlsunset libnotify-bin dconf-cli
 gsettings-desktop-schemas dconf-gsettings-backend plymouth plymouth-label libglib2.0-bin
 # --- qt for the Nexos shell and apps
 qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtquick-layouts qml6-module-qtquick-controls qml6-module-qtquick-templates

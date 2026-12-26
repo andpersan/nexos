@@ -1,4 +1,5 @@
 #include "sys.h"
+#include <QTimeZone>
 #include "icons.h"
 #include <QClipboard>
 #include <QDBusConnection>
@@ -102,6 +103,7 @@ QObject *Sys::stream(const QStringList &cmd, const QJSValue &chunk, const QJSVal
 }
 void Sys::stopStream(QObject *o) { if (auto *p = qobject_cast<QProcess *>(o)) p->terminate(); }
 void Sys::spawn(const QStringList &cmd) { detach(cmd); }
+void Sys::print(const QString &t) const { printf("%s\n", t.toUtf8().constData()); fflush(stdout); }
 QString Sys::read(const QString &p) const { return slurp(p); }
 bool Sys::write(const QString &p, const QString &t) const { QDir().mkpath(QFileInfo(p).path()); QFile f(p); return f.open(QFile::WriteOnly) && f.write(t.toUtf8()) >= 0; }
 bool Sys::exists(const QString &p) const { return QFile::exists(p); }
@@ -218,6 +220,12 @@ double Sys::lightTop(const QString &w) const
     if (in.isNull()) return 0;
     double t = 0; for (int x = 0; x < 64; x++) for (int y = 0; y < 2; y++) t += lum(in.pixelColor(x, y));
     return std::sqrt(t / 128);
+}
+double Sys::zoned(int y, int mo, int d, int h, int mi, const QString &tz) const
+{
+    QTimeZone z(tz.toUtf8());
+    if (!z.isValid()) if (const QByteArray id = QTimeZone::windowsIdToDefaultIanaId(tz.toUtf8()); !id.isEmpty()) z = QTimeZone(id);   // Outlook writes "Central Standard Time"
+    return double(QDateTime(QDate(y, mo, d), QTime(h, mi), z.isValid() ? z : QTimeZone::systemTimeZone()).toMSecsSinceEpoch());
 }
 QStringList Sys::fonts() const
 {

@@ -1,4 +1,9 @@
-- Meet Nesu, your assistant. Click its icon at the top or press Super + N, and ask it to open apps, change settings, set timers, alarms and reminders, write notes, look things up, tell the weather, or set up your computer with you.
-- Say "Hey Nesu" and just talk. Turn it on in Settings > Nesu. It gets its voice once (about 135 MB), then understands you without sending your voice anywhere.
-- Call and text your friends with your own number. Link your phone in Settings > Phone: Android over Wi-Fi with the free app KDE Connect, iPhone or Android over Bluetooth.
-- A new Phone app with your messages, calls and contacts. Nesu can use it too: "Text Mom I'm on my way".
+- Bring your files over from another computer. Nexos Transfer puts them on a USB stick or hard drive, and a Windows program that comes along on the drive packs a Windows PC, or gets single files back out. Nexos also asks about it when you set it up.
+- New apps: Calendar, Reminders, Notes, Camera, Voice Memos and Passwords.
+- Backups: Nexos saves every version of your files to another drive, and you can flip back through time to get one back.
+- Nearby: send files to phones and computers in the same room. It works with the free app LocalSend on Android, iPhone, Windows and Mac.
+- Phone Screen: see your Android phone in a window and use it with the mouse and keyboard.
+- Super + Shift + 5 takes pictures and films the screen, and you can draw on the pictures. Super + V shows everything you copied. Super + . opens the emoji.
+- Wallpapers that change with the time of day, snow, rain and fireflies on the desktop, and three screen savers.
+- Drag a folder to the dock and it fans out.
+- Nesu knows all of it: "I have a dentist appointment on Friday at 3", "make a video of my screen", "let it snow".

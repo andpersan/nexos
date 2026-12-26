@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Markup
+Exec=nexos markup %f
+Icon=nexos-screenshot
+NoDisplay=true
+MimeType=image/png;image/jpeg;
+StartupWMClass=org.nexos.markup

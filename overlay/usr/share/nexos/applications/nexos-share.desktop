@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Nearby
+Comment=Send files to devices around you
+Exec=nexos share
+Icon=nexos-share
+Categories=Network;Utility;
+Keywords=send;airdrop;localsend;phone;file;
+StartupWMClass=org.nexos.share

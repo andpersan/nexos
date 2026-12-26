@@ -1,0 +1,142 @@
+#!/usr/bin/python3 -I
+"""Keeps copies of your files on another drive, and gets old ones back. The work is done by restic, which stores every version only once.
+  nexos-backup state                      what's set up and when the last one was
+  nexos-backup setup <folder on a drive> [password file]
+  nexos-backup now | auto                 make one (auto: only if it's time and the drive is there)
+  nexos-backup list                       all of them
+  nexos-backup look <id> <folder>         what a folder looked like then
+  nexos-backup back <id> <replace|both> <path>...      get things back
+  nexos-backup off                        stop. The copies stay on the drive."""
+import json, os, re, shutil, signal, socket, stat, subprocess, sys, tempfile, time
+HOME = os.path.expanduser("~"); CFG = HOME + "/.config/nexos/backup.json"; KEY = HOME + "/.config/nexos/backup.key"; TOP = "Nexos Backups"; LOCK = os.environ.get("XDG_RUNTIME_DIR", "/tmp") + "/nexos-backup.pid"
+def say(**o): print(json.dumps(o, ensure_ascii=False), flush=True)
+def out(*c, t=30):
+    try: return subprocess.run(c, capture_output=True, text=True, timeout=t).stdout.strip()
+    except Exception: return ""
+def load():
+    try: return json.load(open(CFG))
+    except (OSError, ValueError): return {}
+def store(c): os.makedirs(os.path.dirname(CFG), exist_ok=True); json.dump(c, open(CFG + ".new", "w")); os.replace(CFG + ".new", CFG)
+SKIP = [".cache", ".local/share/Trash", ".local/share/nexos/voice", ".local/share/waydroid", ".local/share/flatpak", ".var/app/*/cache", ".var/app/*/.cache", ".mozilla/firefox/*/cache2", ".mozilla/firefox/*/storage/default/*/cache", "**/node_modules", "**/__pycache__", ".steam", ".local/share/Steam/steamapps/shadercache", ".gvfs", ".local/share/gvfs-metadata", "**/*.part", "**/*.crdownload"]
+def where(c):
+    """the folder of the backup on the drive, mounting the drive if it's there"""
+    if not c.get("repo"): return ""
+    if not c.get("uuid"): p = c.get("root", "") + "/" + c["repo"]; return p if os.path.isdir(p) else ""
+    dev = "/dev/disk/by-uuid/" + c["uuid"]
+    if not os.path.exists(dev): return ""
+    m = out("findmnt", "-n", "-o", "TARGET", "-S", os.path.realpath(dev)).split("\n")[0]
+    if not m: out("udisksctl", "mount", "-b", os.path.realpath(dev), "--no-user-interaction"); m = out("findmnt", "-n", "-o", "TARGET", "-S", os.path.realpath(dev)).split("\n")[0]
+    p = m + "/" + c["repo"] if m else ""; return p if p and os.path.isdir(p) else ""
+def restic(repo, *a, **k):
+    e = dict(os.environ, RESTIC_REPOSITORY=repo, RESTIC_CACHE_DIR=HOME + "/.cache/restic", RESTIC_PROGRESS_FPS="5"); pw = ["--password-file", KEY] if os.path.exists(KEY) else ["--insecure-no-password"]
+    return subprocess.Popen(["nice", "-n", "15", "ionice", "-c3", "restic", *pw, *a], env=e, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, **k)
+def run(repo, *a): p = restic(repo, *a); o, e = p.communicate(); return p.returncode, o, e
+def fail(e): e = e or ""; return "wrong" if "wrong password" in e or "no key found" in e else "space" if "no space left" in e.lower() else "busy" if "already locked" in e else "drive" if "input/output" in e.lower() or "read-only" in e.lower() or "no such file" in e.lower() else e.strip().split("\n")[-1][:200]
+def running():
+    try: p = int(open(LOCK).read()); return p if b"nexos-backup" in open(f"/proc/{p}/cmdline", "rb").read() else 0
+    except (OSError, ValueError): return 0
+def state():
+    c = load(); r = where(c); o = dict(on=bool(c.get("repo")), here=bool(r), name=c.get("name", ""), last=c.get("last", 0), error=c.get("error", ""), size=c.get("size", 0), locked=os.path.exists(KEY), skip=c.get("skip", []), busy=bool(running()))
+    if r: s = os.statvfs(r); o["free"] = s.f_bavail * s.f_frsize; o["total"] = s.f_blocks * s.f_frsize
+    say(**o)
+def setup(root, pw=""):
+    if not os.access(root, os.W_OK): say(error="write"); return 1
+    src = out("findmnt", "-n", "-o", "SOURCE", "-T", root).split("[")[0]; uuid = out("lsblk", "-n", "-o", "UUID", src).split("\n")[0] if src.startswith("/dev/") else ""; label = out("lsblk", "-n", "-o", "LABEL", src).split("\n")[0].strip() if uuid else ""
+    mnt = out("findmnt", "-n", "-o", "TARGET", "-T", root); base = os.path.relpath(root, mnt) if uuid else ""; base = "" if base in (".", "") else base + "/"
+    if os.path.exists(KEY): os.replace(KEY, KEY + ".old")
+    if pw: shutil.move(pw, KEY); os.chmod(KEY, 0o600)
+    name = re.sub(r"[^\w -]", "_", socket.gethostname() + " " + os.path.basename(HOME)); rel = base + TOP + "/" + name; repo = root + "/" + TOP + "/" + name; os.makedirs(os.path.dirname(repo), exist_ok=True)
+    if os.path.exists(repo + "/config"):
+        c, o, e = run(repo, "cat", "config")   # there's one from before: go on with it
+        if c: say(error=fail(e) or "wrong"); return 1
+    else:
+        c, o, e = run(repo, "init", "--repository-version", "2")
+        if c: say(error=fail(e)); return 1
+    open(root + "/" + TOP + "/Read me.txt", "w", newline="").write("These are backups made by Nexos. Open the Backups app on Nexos to look inside and get files back.\r\nThey are made with restic (https://restic.net), which can read them on any computer.\r\n")
+    old = load(); store(dict(repo=rel, uuid=uuid, root=root, name=label or os.path.basename(root) or "Drive", skip=old.get("skip", []), last=0)); say(ok=True); return 0
+def mounts():
+    l = [re.sub(r"\\(\d{3})", lambda m: chr(int(m.group(1), 8)), x.split()[1]) for x in open("/proc/self/mounts", encoding="utf-8", errors="surrogateescape")]; return sorted({m for m in l if m.startswith(HOME + "/")})
+def make(auto=False):
+    c = load(); r = where(c); now = time.time()
+    if not c.get("repo"): return 0
+    if auto and (not r or now - c.get("last", 0) < 3300 or out("sh", "-c", "for b in /sys/class/power_supply/BAT*; do [ -e $b/status ] && [ \"$(cat $b/status)\" = Discharging ] && [ \"$(cat $b/capacity)\" -lt 30 ] && echo low; done")): return 0
+    if running(): say(error="busy"); return 1
+    if not r: say(error="away"); return 1
+    open(LOCK, "w").write(str(os.getpid()))
+    ex = [x for s in SKIP for x in ("--exclude", (HOME + "/" + s) if not s.startswith("**") else s[3:])] + [x for s in c.get("skip", []) for x in ("--exclude", s)] + ["--exclude", r, "--exclude-if-present", ".nobackup"]
+    ex += [x for m in mounts() for x in ("--exclude", re.sub(r"([\\*?\[\]])", r"\\\1", m))]   # other drives that show up inside the home folder
+    run(r, "unlock"); p = restic(r, "backup", HOME, "--json", "--tag", "nexos", *ex); end = {}
+    def stop(*_): p.terminate(); p.wait(); os.remove(LOCK); say(stopped=True); os._exit(3)
+    signal.signal(signal.SIGTERM, stop); signal.signal(signal.SIGINT, stop); at = 0
+    for l in p.stdout:
+        try: m = json.loads(l)
+        except ValueError: continue
+        if m.get("message_type") == "status" and time.monotonic() - at > .2: at = time.monotonic(); say(p=m.get("bytes_done", 0), of=m.get("total_bytes", 0), n=m.get("files_done", 0), f=os.path.basename((m.get("current_files") or [""])[0]))
+        elif m.get("message_type") == "summary": end = m
+    e = p.stderr.read(); code = p.wait(); c = load()
+    if end and not end.get("total_files_processed"): c["error"] = "empty"; store(c); say(error="empty"); end = {}
+    elif code in (0, 3) and end: # 3: a few files couldn't be read
+        c.update(last=int(now), error=""); say(tidy=True)
+        if now - c.get("tidied", 0) > 6 * 86400: run(r, "forget", "--prune", "--keep-last", "3", "--keep-within-hourly", "2d", "--keep-within-daily", "1m", "--keep-within-weekly", "1y", "--keep-monthly", "36", "--group-by", ""); c["tidied"] = int(now)
+        c["size"] = int(out("du", "-sb", r, t=600).split("\t")[0] or 0); store(c); say(done=True, new=end.get("files_new", 0), changed=end.get("files_changed", 0), bytes=end.get("data_added", 0), id=end.get("snapshot_id", ""))
+    else: c["error"] = fail(e); store(c); say(error=fail(e))
+    try: os.remove(LOCK)
+    except OSError: pass
+    return 0 if end else 1
+def repo():
+    r = where(load())
+    if not r: say(error="away"); sys.exit(1)
+    return r
+def every():
+    c, o, e = run(repo(), "snapshots", "--json")
+    if c: say(error=fail(e)); return 1
+    say(list=[dict(id=s["id"], t=when(s["time"]), files=(s.get("summary") or {}).get("total_files_processed", 0), bytes=(s.get("summary") or {}).get("total_bytes_processed", 0), new=(s.get("summary") or {}).get("data_added", 0)) for s in sorted(json.loads(o or "[]"), key=lambda s: when(s["time"]), reverse=True)]); return 0
+def when(t):
+    m = re.match(r"(\d+-\d+-\d+T\d+:\d+:\d+)(?:\.\d+)?(Z|[+-]\d\d:?\d\d)", t); import datetime
+    return int(datetime.datetime.fromisoformat(m.group(1) + m.group(2).replace("Z", "+00:00")).timestamp())
+def look(i, folder):
+    c, o, e = run(repo(), "ls", "--json", i, folder); l = []
+    if c: say(error=fail(e)); return 1
+    for x in o.split("\n"):
+        try: n = json.loads(x)
+        except ValueError: continue
+        if n.get("message_type", n.get("struct_type")) == "node" and os.path.dirname(n["path"]) == folder.rstrip("/"): l.append(dict(name=n["name"], path=n["path"], dir=n["type"] == "dir", size=n.get("size", 0), t=when(n["mtime"])))
+    say(list=sorted(l, key=lambda n: (not n["dir"], n["name"].lower()))); return 0
+def same(a, b):
+    try: x, y = os.lstat(a), os.lstat(b); return stat.S_ISREG(x.st_mode) and stat.S_ISREG(y.st_mode) and x.st_size == y.st_size and int(x.st_mtime) == int(y.st_mtime)
+    except OSError: return False
+def back(i, how, paths):
+    r = repo(); n = kept = 0; os.makedirs(HOME + "/.cache/nexos", exist_ok=True); tmp = tempfile.mkdtemp(prefix="back-", dir=HOME + "/.cache/nexos"); mark = time.strftime(" (from %b %-d, %H.%M)", time.localtime(next((s["t"] for s in snap(r) if s["id"].startswith(i)), time.time())))
+    try:
+        inc = [x for p in paths for x in ("--include", re.sub(r"([*?\[\]\\])", r"\\\1", p))]; c, o, e = run(r, "restore", i, "--target", tmp, *inc)
+        if c: say(error=fail(e)); return 1
+        def put(src, dst):
+            nonlocal n, kept
+            if os.path.isdir(src) and not os.path.islink(src):
+                if os.path.lexists(dst) and not os.path.isdir(dst): dst += mark
+                os.makedirs(dst, exist_ok=True)
+                for k in os.listdir(src): put(src + "/" + k, dst + "/" + k)
+                try: shutil.copystat(src, dst)
+                except OSError: pass
+                return
+            if os.path.lexists(dst):
+                if same(src, dst): kept += 1; return
+                if how == "both": b, e = os.path.splitext(dst); dst = b + mark + e
+            os.makedirs(os.path.dirname(dst), exist_ok=True); os.replace(src, dst); n += 1
+        for p in paths:
+            if os.path.lexists(tmp + p): put(tmp + p, p)
+        say(done=True, files=n, same=kept); return 0
+    finally: shutil.rmtree(tmp, ignore_errors=True)
+def snap(r): c, o, e = run(r, "snapshots", "--json"); return [dict(id=s["id"], t=when(s["time"])) for s in json.loads(o or "[]")]
+a = sys.argv[1:]; k = a[0] if a else ""
+try:
+    if k == "state": state()
+    elif k == "setup" and len(a) in (2, 3): sys.exit(setup(*a[1:]))
+    elif k in ("now", "auto"): sys.exit(make(k == "auto"))
+    elif k == "list": sys.exit(every())
+    elif k == "look" and len(a) == 3: sys.exit(look(a[1], a[2]))
+    elif k == "back" and len(a) > 3: sys.exit(back(a[1], a[2], a[3:]))
+    elif k == "skip": c = load(); c["skip"] = a[1:]; store(c)
+    elif k == "off": c = load(); c.pop("repo", None); store(c)
+    else: print(__doc__); sys.exit(2)
+except BrokenPipeError: pass

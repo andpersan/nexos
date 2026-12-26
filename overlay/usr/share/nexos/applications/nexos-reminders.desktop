@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Reminders
+Comment=Things to do, with a nudge at the right time
+Exec=nexos reminders
+Icon=nexos-reminders
+Categories=Office;Utility;
+Keywords=todo;task;list;shopping;checklist;
+StartupWMClass=org.nexos.reminders

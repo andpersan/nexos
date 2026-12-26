@@ -49,6 +49,7 @@ public:
     Q_INVOKABLE QObject *stream(const QStringList &cmd, const QJSValue &chunk, const QJSValue &done = {});
     Q_INVOKABLE void stopStream(QObject *p);
     Q_INVOKABLE void spawn(const QStringList &cmd);
+    Q_INVOKABLE void print(const QString &line) const;
     Q_INVOKABLE QString read(const QString &path) const;
     Q_INVOKABLE bool write(const QString &path, const QString &text) const;
     Q_INVOKABLE bool exists(const QString &path) const;
@@ -64,6 +65,7 @@ public:
     Q_INVOKABLE QString accentOf(const QString &wallpaper) const;  // the color a wallpaper is remembered by
     Q_INVOKABLE double lightTop(const QString &wallpaper) const;    // how bright it is behind the menu bar, 0..1
     Q_INVOKABLE QString fitAccent(const QString &color) const;      // dark enough for white text on it
+    Q_INVOKABLE double zoned(int y, int mo, int d, int h, int mi, const QString &tz) const;  // that moment in another time zone, in ms
     Q_INVOKABLE QStringList fonts() const;
     Q_INVOKABLE void copy(const QString &text) const;
     Q_INVOKABLE QString fmt(const QDateTime &d, const QString &f) const;

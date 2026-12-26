@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<actions>
+<action><icon>utilities-terminal</icon><name>Open Terminal Here</name><unique-id>1500000000000001-1</unique-id><command>foot -D %f</command><description>A terminal in this folder</description><patterns>*</patterns><startup-notify/><directories/></action>
+<action><icon>nexos-share</icon><name>Send to a Nearby Device</name><unique-id>1500000000000002-2</unique-id><command>nexos share %F</command><description>To a phone or computer on the same network</description><patterns>*</patterns><directories/><audio-files/><image-files/><other-files/><text-files/><video-files/></action>
+<action><icon>nexos-screenshot</icon><name>Draw on It</name><unique-id>1500000000000003-3</unique-id><command>nexos markup %f</command><description>Write and draw on this picture</description><patterns>*.png;*.jpg;*.jpeg;*.webp;*.bmp</patterns><image-files/></action>
+</actions>

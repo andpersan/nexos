@@ -28,8 +28,9 @@ Window {
     property string last: ""
     property var later: []
     property var before: []              // for "undo"
-    property var items: []               // timers, alarms and reminders
-    property var ringing: null
+    property var items: []               // timers and alarms. Reminders and events are with the agenda.
+    readonly property var everything: items.concat(shell.agenda.pending).sort((a, b) => a.at - b.at)
+    property var ringing: null; onRingingChanged: if (ringing) shell.saver(false)
     property bool locked: false          // nobody gets to talk to it through the lock screen
     onLockedChanged: if (locked) { if (!ringing) hide(); voice.stop() } else wake.restart()
     property string zone: ""
@@ -102,9 +103,10 @@ Window {
     function state() {
         const now = new Date(), l = Windows.list.map(x => Apps.idForWindow(x.appId)).filter(x => x), p = phone
         return { now: now, user: "", apps: Apps.list.map(a => ({ id: a.id, name: a.name })), open: l, cfg: cfgs(), contacts: p.contacts, threads: p.threads, missed: p.recent.filter(c => c.dir === "missed"), nets: nets,
-            items: items, ringing: !!ringing, ask: ask, asked: asked, chips: chips, card: card, last: last, phone: { linked: p.linked, calls: p.calls, texts: p.texts, call: p.call.state ? p.call : null, last: p.recent[0] || null },
-            papers: Sys.files("/usr/share/backgrounds/nexos", ["*.jpg", "*.png"]).map(f => f.name.replace(/\.[^.]*$/, "")), looks: Theme.looks.concat(Config.looks || []).map(x => x.name), volume: Sys.volume, brightness: Sys.brightness, hasBrightness: Sys.hasBrightness, hasBattery: Sys.hasBattery, battery: Sys.battery, charging: Sys.charging, voice: voice.installed, version: Sys.version, heard: true } }
+            items: everything, events: shell.agenda.soon, ringing: !!ringing, filming: !!shell.recording, ask: ask, asked: asked, chips: chips, card: card, last: last, phone: { linked: p.linked, calls: p.calls, texts: p.texts, call: p.call.state ? p.call : null, last: p.recent[0] || null },
+            papers: Sys.files("/usr/share/backgrounds/nexos", ["*.jpg", "*.png"]).map(f => f.name.replace(/\.[^.]*$/, "")).concat(living), looks: Theme.looks.concat(Config.looks || []).map(x => x.name), volume: Sys.volume, brightness: Sys.brightness, hasBrightness: Sys.hasBrightness, hasBattery: Sys.hasBattery, battery: Sys.battery, charging: Sys.charging, voice: voice.installed, version: Sys.version, heard: true } }
     function cfgs() { const o = {}; for (const k of ["dark", "nightLight", "dnd", "dockAutohide", "dockMagnify", "dockTrash", "wobbly", "uiSounds", "glass", "reduceMotion", "clock24", "clockSeconds", "clockDate", "barLoad", "barMenus", "startupAnimation", "startupSound", "wallpaperAuto", "accentAuto", "darkAuto", "tapToClick", "naturalScroll", "updateAlerts", "nesuHey", "nesuSpeak", "dockSize", "cursorSize"]) o[k] = Config[k]; return o }
+    readonly property var living: ["Lake", "City", "Flow Day"]
     property var nets: []
     function talk(t, spoken) {
         t = t.trim(); if (!t || locked) return
@@ -151,7 +153,7 @@ Window {
         case "brightness": Sys.setBrightness(a.v); shell.osd.show("sun"); break
         case "radio": radio(a.k, a.v, a.quiet); break
         case "join": Sys.run(["nmcli", "connection", "up", "id", a.v], c => { if (c) tell("That didn't work. Pick the network here.", null, ["Open network settings"]) }); break
-        case "paper": { const k = Theme.dark && Config.wallpaperAuto ? "wallpaperDark" : "wallpaper"; if (a.v && a.v[0] === "#") set(k, a.v); else if (a.v) { const f = Sys.files("/usr/share/backgrounds/nexos", ["*.jpg", "*.png"]).find(f => f.name.replace(/\.[^.]*$/, "") === a.v); if (f) set(k, f.path) } else { before = before.concat([[k, Config[k]]]); shell.nextPaper() } break }
+        case "paper": { const k = Theme.dark && Config.wallpaperAuto ? "wallpaperDark" : "wallpaper"; if (a.v && a.v[0] === "#") set(k, a.v); else if (living.indexOf(a.v) >= 0) set(k, "living:" + a.v); else if (a.v) { const f = Sys.files("/usr/share/backgrounds/nexos", ["*.jpg", "*.png"]).find(f => f.name.replace(/\.[^.]*$/, "") === a.v); if (f) set(k, f.path) } else { before = before.concat([[k, Config[k]]]); shell.nextPaper() } break }
         case "look": { const l = Theme.looks.concat(Config.looks || []).find(x => x.name === a.v); if (l) { const v = Theme.readLook(); before = before.slice(-9).concat([Object.keys(v).map(k => [k, v[k]])]); Theme.useLook(l.set) } break }
         case "undo": { const l = before.slice(), x = l.pop(); before = l; if (!x) { tell("There's nothing to undo."); break } if (Array.isArray(x[0])) { const o = {}; for (const p of x) o[p[0]] = p[1]; Config.merge(o) } else Config.set(x[0], x[1]); tell("OK, I put it back."); break }
         case "dock": { const l = Config.dockApps.filter(x => x !== a.id); if (a.v) l.push(a.id); set("dockApps", l); break }
@@ -162,16 +164,21 @@ Window {
         case "power": if (a.v === "lock") quietly(() => shell.lock()); else { const v = a.v; slow.interval = 1400; quietly(() => { slow.interval = 280; shell.doPower(v) }) } break
         case "trash": Sys.run(["gio", "trash", "--empty"], () => { if (Config.uiSounds) Sys.sound("trash") }); break
         case "shot": quietly(() => go(["nexos-screenshot", "full"])); break
+        case "film": quietly(() => shell.record("full")); break
+        case "run": go(a.v); break
+        case "saver": quietly(() => shell.saver(true)); break
         case "intro": shell.command("intro"); break
         case "type": { const v = a.v; quietly(() => Sys.run(["wtype", v])); break }
         case "win": if (a.v === "desktop") shell.command("desktop"); else if (a.v === "overview") quietly(() => shell.command("overview")); else if (a.v === "closeall") { for (const x of Windows.list) x.closeWindow() } else if (top) { if (a.v === "min") top.setMinimized(true); else if (a.v === "max") top.setMaximized(!top.maximized); else if (a.v === "full") quietly(() => top.setFullscreen(!top.fullscreen)); else if (a.v === "close") top.closeWindow() } break
         case "add": add(a); break
-        case "drop": keep(items.filter(i => i.id !== a.id)); break
+        case "drop": lose(a.id); break
+        case "event": shell.agenda.addEvent(a.e); break
+        case "unevent": shell.agenda.dropEvent(a.id); break
         case "quiet": quiet(); break
         case "snooze": if (ringing) { const t = ringing.text; quiet(); add({ kind: "alarm", at: Date.now() + 540000, text: t || "" }) } break
         case "note": jot(a.v); break
-        case "notes": go(["sh", "-c", "mkdir -p \"$HOME/Documents\"; touch \"$HOME/Documents/Notes.txt\"; exec xdg-open \"$HOME/Documents/Notes.txt\""]); break
-        case "readnotes": { const l = Sys.read(Sys.home + "/Documents/Notes.txt").split("\n").map(x => x.replace(/^- /, "").trim()).filter(x => x); if (l.length) tell(l.length > 1 ? "You have " + l.length + " notes. The last one is: " + l[l.length - 1] + "." : "You have one note: " + l[0] + ".", { t: "list", rows: l.slice(-6).reverse() }, ["Open notes"]); else tell("There are no notes yet. Say “write a note”."); break }
+        case "notes": go(["nexos", "notes"]); break
+        case "readnotes": { const l = Sys.read(Sys.home + "/Documents/Notes/Quick Notes.txt").split("\n").map(x => x.replace(/^- /, "").trim()).filter(x => x); if (l.length) tell(l.length > 1 ? "You have " + l.length + " notes. The last one is: " + l[l.length - 1] + "." : "You have one note: " + l[0] + ".", { t: "list", rows: l.slice(-6).reverse() }, ["Open notes"]); else tell("There are no notes yet. Say “write a note”."); break }
         case "list": shopping(a); break
         case "media": media(a.v); break
         case "weather": sky(a); break
@@ -198,12 +205,16 @@ Window {
         else if (k === "memory") Sys.run(["sh", "-c", "awk '/MemTotal/{t=$2}/MemAvailable/{a=$2}END{print t, a}' /proc/meminfo"], (c, o) => { const n = o.trim().split(" "); tell("This computer has " + (n[0] / 1048576).toFixed(1).replace(/\.0$/, "") + " GB of memory, and " + (n[1] / 1048576).toFixed(1) + " GB of it is free.", null, ["Open Task Manager"]) })
         else if (k === "ip") Sys.run(["sh", "-c", "ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.*src \\([0-9.]*\\).*/\\1/p'"], (c, o) => { const i = o.trim(); tell(i ? "Your address on this network is " + i + "." : "You're not connected to a network.") })
         else if (k === "net") Sys.run(["nmcli", "networking", "connectivity", "check"], (c, o) => { const s = o.trim(), n = Sys.net.name || (Sys.net.type === "ethernet" ? "a cable" : ""); tell(s === "full" ? "Yes, you're online" + (n ? " through " + n : "") + "." : s === "none" ? "You're not connected." : "You're connected" + (n ? " to " + n : "") + ", but the internet isn't answering.") }) }
-    function file(f, l) { Sys.run(["mkdir", "-p", Sys.home + "/Documents"], () => Sys.write(Sys.home + "/Documents/" + f, l.join("\n") + (l.length ? "\n" : ""))) }
-    function jot(t) { file("Notes.txt", Sys.read(Sys.home + "/Documents/Notes.txt").split("\n").filter(x => x.trim()).concat(["- " + t])) }
-    function shopping(a) { const f = "Shopping List.txt", l = Sys.read(Sys.home + "/Documents/" + f).split("\n").map(x => x.replace(/^- /, "").trim()).filter(x => x); let n = l
-        if (a.op === "read") { tell(l.length ? "On your list: " + Mind.list(l) + "." : "Your shopping list is empty.", l.length ? { t: "list", rows: l } : null); return }
+    // Up to 1.4, notes and the shopping list were plain files in Documents. They move into the apps; the old list is kept next to Nesu's data.
+    function older() {
+        const mine = f => { const l = Sys.read(Sys.home + "/Documents/" + f).split("\n").filter(x => x.trim()); return l.length && l.every(x => x.startsWith("- ")) ? l.map(x => x.slice(2).trim()) : null }
+        const n = mine("Notes.txt"), q = Sys.home + "/Documents/Notes/Quick Notes.txt"; if (n && !Sys.exists(q)) Sys.run(["mkdir", "-p", Sys.home + "/Documents/Notes"], () => { if (Sys.write(q, ["Quick notes"].concat(n.map(x => "- " + x)).join("\n") + "\n")) Sys.run(["rm", Sys.home + "/Documents/Notes.txt"]) })
+        const l = mine("Shopping List.txt"); if (l) { const have = shell.agenda.shop(); shell.agenda.shopSet(have.concat(l.filter(x => have.indexOf(x) < 0))); Sys.run(["mv", Sys.home + "/Documents/Shopping List.txt", home + "/Shopping List (old).txt"]) } }
+    function jot(t) { const f = Sys.home + "/Documents/Notes/Quick Notes.txt"; Sys.write(f, (Sys.read(f) || "Quick notes").split("\n").filter(x => x.trim()).concat(["- " + t]).join("\n") + "\n") }
+    function shopping(a) { const l = shell.agenda.shop(); let n = l
+        if (a.op === "read") { tell(l.length ? "On your list: " + Mind.list(l) + "." : "Your shopping list is empty.", l.length ? { t: "list", rows: l } : null, l.length ? ["Open reminders"] : []); return }
         if (a.op === "add") { for (const x of a.v.split(/, *| and /)) if (x.trim() && !n.some(y => y.toLowerCase() === x.trim().toLowerCase())) n = n.concat([Mind.cap(x.trim())]) } else if (a.op === "remove") { const c = Mind.closest(a.v, l.map(x => [[x], x]), .7); if (!c) { tell(Mind.cap(a.v) + " isn't on your list."); return } n = l.filter(x => x !== c.it) } else n = []
-        file(f, n.map(x => "- " + x)); card = n.length ? { t: "list", rows: n } : null }
+        shell.agenda.shopSet(n); card = n.length ? { t: "list", rows: n } : null }
 
     // ---- the internet: weather from Open-Meteo, facts from Wikipedia, apps from Flathub. Only the words of the question are sent.
     readonly property bool us: Config.nesuUnits === "F" || (Config.nesuUnits !== "C" && /^(?:America\/(?:New_York|Chicago|Denver|Los_Angeles|Phoenix|Detroit|Boise|Anchorage|Juneau|Sitka|Nome|Menominee|Indiana|Kentucky|North_Dakota)|Pacific\/Honolulu|US\/)/.test(zone))
@@ -228,7 +239,8 @@ Window {
 
     // ---------------------------------------------------------------- timers, alarms and reminders
     function keep(l) { items = l.slice().sort((a, b) => a.at - b.at); Sys.write(home + "/nesu.json", JSON.stringify(items)); plan() }
-    function add(a) { keep(items.concat([{ id: Date.now().toString(36) + Math.floor(Math.random() * 1e4), kind: a.kind, at: a.at, len: a.len || 0, rep: a.rep || null, text: a.text || "" }])) }
+    function lose(id) { if (String(id).startsWith("r:")) shell.agenda.dropReminder(id.slice(2)); else keep(items.filter(i => i.id !== id)) }
+    function add(a) { if (a.kind === "reminder") { shell.agenda.remind(a.text || "", a.at, a.rep); return } keep(items.concat([{ id: Date.now().toString(36) + Math.floor(Math.random() * 1e4), kind: a.kind, at: a.at, len: a.len || 0, rep: a.rep || null, text: a.text || "" }])) }
     function plan() { due.stop(); if (items.length) { due.interval = Math.max(50, Math.min(3600000, items[0].at - Date.now())); due.start() } }
     Timer { id: due; onTriggered: w.check() }
     Connections { target: Sys; function onTick() { if (w.items.length && w.items[0].at < Date.now() - 1500) w.check() } } // after the computer slept
@@ -237,15 +249,15 @@ Window {
         const rest = items.filter(i => i.at > n); for (const i of now) if (i.rep && i.rep.length) { const d = new Date(i.at); do d.setDate(d.getDate() + 1); while (i.rep.indexOf(d.getDay()) < 0 || d.getTime() <= n); rest.push(Object.assign({}, i, { at: d.getTime() })) }
         keep(rest)
         for (const i of now) { const late = n - i.at > 600000
-            if (late && i.kind !== "reminder") { note(i.kind === "timer" ? "Your timer ended" : "You missed an alarm", "While the computer was off, at " + Mind.clock(new Date(i.at), { cfg: { clock24: Config.clock24 } })); continue }
-            if (i.kind === "reminder") { note("Reminder", i.text); if (Config.uiSounds !== false || late) Sys.sound("text"); if (!locked) { show("quiet"); typing = false; ask = null; aloud = voice.installed; tell((late ? "You missed a reminder: " : "Reminder: ") + i.text + ".", { t: "quote", text: i.text }, ["OK", "In 10 minutes"]); ask = { k: "remindwhen", text: i.text }; again = false; bye.interval = 20000 } }
-            else ring(i) } }
+            if (late) { note(i.kind === "timer" ? "Your timer ended" : "You missed an alarm", "While the computer was off, at " + Mind.clock(new Date(i.at), { cfg: { clock24: Config.clock24 } })); continue }
+            ring(i) } }
+    function remind(i, late) { if (Config.uiSounds !== false || late) Sys.sound("text"); if (locked || ringing) return; show("quiet"); typing = false; ask = null; aloud = voice.installed; tell((late ? "You missed a reminder: " : "Reminder: ") + i.text + ".", { t: "quote", text: i.text }, ["OK", "In 10 minutes"]); ask = { k: "remindwhen", text: i.text }; again = false; bye.interval = 20000 }
     function note(t, b) { Sys.run(["notify-send", "-a", "Nesu", "-i", "nexos-nesu", t, b]) }
     function ring(i) { if (voice.running) voice.send("stop"); ringing = i; rung = 0; loop.start(); Sys.sound("alarm"); if (locked) note(i.kind === "timer" ? "Time's up" : "Alarm", i.text || ""); open = true; typing = false; bye.stop(); mood = "speaking"; ask = null; you = ""; foot = ""; chips = i.kind === "timer" ? ["Stop"] : ["Stop", "Snooze"]; card = null; say = i.kind === "timer" ? (i.text ? i.text + ": time's up!" : "Time's up! " + Mind.cap(Mind.long(i.len)) + " are over.").replace("1 minute are", "1 minute is").replace("1 hour are", "1 hour is") : (i.text || "Good " + (new Date().getHours() < 12 ? "morning" : new Date().getHours() < 18 ? "afternoon" : "evening") + "! It's " + Mind.clock(new Date(), { cfg: { clock24: Config.clock24 } }) + ".") }
     property int rung: 0
     Timer { id: loop; interval: 2300; repeat: true; onTriggered: { if (!w.ringing || ++w.rung > (w.ringing.kind === "timer" ? 25 : 130)) { w.quiet(); w.hide(); return } Sys.sound("alarm") } }
     function quiet() { ringing = null; loop.stop(); mood = "idle"; if (waiting) attend() }
-    Component.onCompleted: { try { items = JSON.parse(Sys.read(home + "/nesu.json") || "[]") } catch (e) { items = [] } Sys.run(["mkdir", "-p", home]); Sys.run(["sh", "-c", "timedatectl show -p Timezone --value 2>/dev/null || cat /etc/timezone"], (c, o) => zone = o.trim()); settle.start() }
+    Component.onCompleted: { try { items = JSON.parse(Sys.read(home + "/nesu.json") || "[]") } catch (e) { items = [] } const old = items.filter(i => i.kind === "reminder"); if (old.length) { for (const i of old) shell.agenda.remind(i.text, i.at, i.rep); items = items.filter(i => i.kind !== "reminder"); Sys.write(home + "/nesu.json", JSON.stringify(items)) } Sys.run(["mkdir", "-p", home], () => w.older()); Sys.run(["sh", "-c", "timedatectl show -p Timezone --value 2>/dev/null || cat /etc/timezone"], (c, o) => zone = o.trim()); settle.start() }
     Timer { id: settle; interval: 6000; onTriggered: { w.check(); w.attend(); if (!Config.nesuMet && Config.welcomeDone && Config.nesu !== false && !Sys.live) { Config.set("nesuMet", true); w.meet = Notifs.Notify("Nesu", 0, "nexos-nesu", "Meet Nesu", "Your new assistant can open apps, change settings, set timers and more. Click its icon at the top, or press Super N.", ["default", "Open", "hi", "Say hi"], {}, 14000) } } }
     property int meet: -1
     Connections { target: Notifs; function onChosen(id, key) { if (id === w.meet) w.show("type") } } // not while everything is still starting
@@ -300,15 +312,15 @@ Window {
     Component { id: cPerson; Tile { implicitHeight: 62; Face { x: 12; y: 11; who: w.card.sub || !/\d{3}/.test(w.card.name) ? w.card.name : "" } Column { x: 64; width: parent.width - 76; anchors.verticalCenter: parent.verticalCenter; spacing: 1; Txt { width: parent.width; text: w.card.name; font.pixelSize: 15; font.weight: Font.DemiBold } Txt { visible: !!w.card.sub; text: w.card.sub || ""; color: Theme.sub; font.pixelSize: 12 } } } }
     Component { id: cText; Tile { implicitHeight: tt.height + 76; Face { x: 12; y: 10; s: 32; who: w.card.name } Txt { x: 54; y: 10; height: 32; width: parent.width - 66; text: "To " + w.card.name; font.weight: Font.DemiBold }
         Rectangle { x: parent.width - width - 12; y: 50; width: Math.min(tt.implicitWidth + 24, parent.width - 50); height: tt.height + 14; radius: 15; color: Theme.accent; Txt { id: tt; x: 12; y: 7; width: Math.min(implicitWidth, 294); text: w.card.body; color: "#FFFFFF"; font.pixelSize: 14; wrapMode: Text.WordWrap; elide: Text.ElideNone } } } }
-    Component { id: cItems; Tile { implicitHeight: ic.height + 8; visible: w.items.length > 0
+    Component { id: cItems; Tile { implicitHeight: ic.height + 8; visible: w.everything.length > 0
         Column { id: ic; x: 4; y: 4; width: parent.width - 8
-            Repeater { model: w.items.slice(0, 5); Item { id: ir; required property var modelData; width: ic.width; height: 46
+            Repeater { model: w.everything.slice(0, 5); Item { id: ir; required property var modelData; width: ic.width; height: 46
                 property int rest: 0; Timer { interval: 250; repeat: true; triggeredOnStart: true; running: ir.modelData.kind === "timer" && w.visible; onTriggered: ir.rest = Math.max(0, Math.ceil((ir.modelData.at - Date.now()) / 1000)) }
                 Sym { x: 10; anchors.verticalCenter: parent.verticalCenter; s: 20; name: ({ timer: "timer", alarm: "alarm", reminder: "bell" })[ir.modelData.kind] || "clock"; color: Theme.accent }
                 Column { x: 42; width: parent.width - 80; anchors.verticalCenter: parent.verticalCenter
                     Txt { width: parent.width; font.weight: Font.DemiBold; font.pixelSize: 14; text: ir.modelData.kind === "timer" ? (ir.rest >= 3600 ? Math.floor(ir.rest / 3600) + ":" + ("0" + Math.floor(ir.rest % 3600 / 60)).slice(-2) : Math.floor(ir.rest / 60)) + ":" + ("0" + ir.rest % 60).slice(-2) : Mind.clock(new Date(ir.modelData.at), { cfg: { clock24: Config.clock24 } }) }
                     Txt { width: parent.width; color: Theme.sub; font.pixelSize: 12; text: [ir.modelData.text, ir.modelData.rep ? Mind.repName(ir.modelData.rep) : ir.modelData.kind === "timer" ? (ir.modelData.text ? "" : "Timer") : Mind.dayName(new Date(ir.modelData.at), new Date())].filter(x => x).join(" · ") } }
-                Sym { anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; name: "close"; s: 12; color: Theme.sub; MouseArea { anchors.fill: parent; anchors.margins: -9; onClicked: w.keep(w.items.filter(x => x.id !== ir.modelData.id)) } } } } } } }
+                Sym { anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; name: "close"; s: 12; color: Theme.sub; MouseArea { anchors.fill: parent; anchors.margins: -9; onClicked: w.lose(ir.modelData.id) } } } } } } }
     Component { id: cBig; Tile { implicitHeight: 66; Txt { anchors.centerIn: parent; width: parent.width - 24; horizontalAlignment: Text.AlignHCenter; text: w.card.text; font.pixelSize: 30; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.weight: Font.DemiBold } MouseArea { anchors.fill: parent; visible: !!w.card.copy; onClicked: { Sys.copy(w.card.copy); w.foot = "Copied" } } } }
     Component { id: cQuote; Tile { implicitHeight: qt.height + 24; Txt { id: qt; x: 14; y: 12; width: parent.width - 28; text: w.card.text; font.pixelSize: 14; wrapMode: Text.WordWrap; elide: Text.ElideNone } } }
     Component { id: cSteps; Item { implicitHeight: 6; Row { spacing: 6; Repeater { model: w.card.n; Rectangle { required property int index; width: (364 - (w.card.n - 1) * 6) / w.card.n; height: 5; radius: 2.5; color: index <= w.card.i ? Theme.accent : Theme.press } } } } }

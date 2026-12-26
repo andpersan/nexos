@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Calendar
+Comment=Your days, weeks and months
+Exec=nexos calendar %f
+Icon=nexos-calendar
+Categories=Office;Calendar;
+Keywords=date;event;appointment;meeting;schedule;
+StartupWMClass=org.nexos.calendar
+MimeType=text/calendar;

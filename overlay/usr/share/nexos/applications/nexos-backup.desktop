@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Backups
+Comment=Keep a copy of your files on another drive
+Exec=nexos backup
+Icon=nexos-backup
+Categories=System;Utility;
+Keywords=time;restore;copy;drive;
+StartupWMClass=org.nexos.backup

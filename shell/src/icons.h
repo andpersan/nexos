@@ -1,10 +1,12 @@
 #pragma once
+#include <QDir>
 #include <QFile>
 #include <QIcon>
 #include <QImageReader>
 #include <QPainter>
 #include <QQuickImageProvider>
 #include <QSvgRenderer>
+#include <QTime>
 // image://icon/<name or /path>   app icons from the icon theme
 class IconProvider : public QQuickImageProvider {
 public:
@@ -46,6 +48,29 @@ public:
         return img;
     }
 };
+inline QImage scaledPicture(const QString &file, int w, int h)
+{
+    QImageReader rd(file);
+    rd.setAutoTransform(true);
+    if (const QSize s = rd.size(); s.isValid()) rd.setScaledSize(s.scaled(w, h, Qt::KeepAspectRatioByExpanding));
+    return rd.read();
+}
+// "living:Lake" is a folder of pictures, each named after the time of day it belongs to. Neighbours blend into each other.
+// "living:Lake@1430" asks for a certain time instead of now.
+inline QImage livingImage(QString n, int w, int h)
+{
+    const auto mins = [](const QString &t) { return t.left(2).toInt() * 60 + t.mid(2, 2).toInt(); };
+    const QTime now = QTime::currentTime(); int at = now.hour() * 60 + now.minute();
+    if (const int i = n.indexOf('@'); i >= 0) { if (n.size() >= i + 5) at = mins(n.mid(i + 1)); n = n.left(i); }
+    const QString dir = "/usr/share/backgrounds/nexos/living/" + n.remove('/') + "/"; const QStringList l = QDir(dir).entryList({"*.jpg"}, QDir::Files, QDir::Name);
+    if (l.isEmpty()) return {};
+    int i = l.size() - 1; for (int k = 0; k < l.size(); k++) if (mins(l[k]) <= at) i = k; else break;
+    if (at < mins(l[0])) i = l.size() - 1;
+    const int j = (i + 1) % l.size(); const double span = (mins(l[j]) - mins(l[i]) + 1440) % 1440, f = qBound(0., ((at - mins(l[i]) + 1440) % 1440 / qMax(1., span) - .4) / .6, 1.);
+    QImage a = scaledPicture(dir + l[i], w, h).convertToFormat(QImage::Format_RGB32);
+    if (f > .01 && !a.isNull()) { QPainter p(&a); p.setOpacity(f); p.drawImage(0, 0, scaledPicture(dir + l[j], w, h)); }
+    return a;
+}
 // A wallpaper is a picture file, or "#rrggbb" for a plain color, or "#rrggbb#rrggbb" for one that fades into another
 inline QImage wallpaperImage(const QString &spec, int w, int h)
 {
@@ -56,10 +81,8 @@ inline QImage wallpaperImage(const QString &spec, int w, int h)
         QPainter p(&out); p.fillRect(out.rect(), g); p.end();
         return out;
     }
-    QImageReader rd(spec);
-    rd.setAutoTransform(true);
-    if (const QSize s = rd.size(); s.isValid()) rd.setScaledSize(s.scaled(w, h, Qt::KeepAspectRatioByExpanding));
-    return rd.read();
+    if (spec.startsWith("living:")) return livingImage(spec.mid(7), w, h);
+    return scaledPicture(spec, w, h);
 }
 // image://pic/<corner radius>/<width>/<height>/<path>   a picture cropped to fit, with round corners
 class PicProvider : public QQuickImageProvider {

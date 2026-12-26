@@ -75,6 +75,33 @@ tile("nexos-screenshot","#ff9ac0","#b04be0",'<g fill="none" stroke="#fff" stroke
 tile("nexos-welcome","#ffcf6b","#ff6b81",'<path d="M256 118l26 92 92 26q18 6 0 14l-92 26-26 92q-6 18-14 0l-26-92-92-26q-18-6 0-14l92-26 26-92q6-18 14 0z" fill="#fff"/><circle cx="376" cy="142" r="18" fill="#fff" opacity=".85"/><circle cx="142" cy="376" r="13" fill="#fff" opacity=".7"/>')
 zp='<rect x="140" y="120" width="232" height="272" rx="30" fill="#fff"/><g fill="#e0a458"><rect x="238" y="120" width="18" height="18"/><rect x="256" y="138" width="18" height="18"/><rect x="238" y="156" width="18" height="18"/><rect x="256" y="174" width="18" height="18"/><rect x="238" y="192" width="18" height="18"/><rect x="256" y="210" width="18" height="18"/></g><rect x="230" y="240" width="52" height="84" rx="16" fill="#b9732f"/><rect x="245" y="284" width="22" height="26" rx="8" fill="#fff"/>'
 tile("nexos-archive","#f2c078","#c98a3d",sh(zp,9,.15)+zp)
+# --- 1.5: Emoji, Clipboard, Calendar, Notes, Reminders, Camera, Voice Memos, Backups, Share, Phone screen, Passwords, Transfer
+tile("nexos-emoji","#ffe27a","#ffb02e",'<ellipse cx="190" cy="214" rx="24" ry="34" fill="#5a3410"/><ellipse cx="322" cy="214" rx="24" ry="34" fill="#5a3410"/><circle cx="198" cy="202" r="9" fill="#fff"/><circle cx="330" cy="202" r="9" fill="#fff"/><path d="M150 286q106 26 212 0-10 108-106 108t-106-108z" fill="#5a3410"/><path d="M194 366q62-34 124 0-24 28-62 28t-62-28z" fill="#ff7a6b"/><circle cx="116" cy="276" r="26" fill="#ff8f5c" opacity=".55"/><circle cx="396" cy="276" r="26" fill="#ff8f5c" opacity=".55"/>')
+c='<rect x="130" y="118" width="252" height="292" rx="34" fill="#fff"/><rect x="194" y="88" width="124" height="66" rx="26" fill="#2c3a5c"/><circle cx="256" cy="120" r="11" fill="#8fb6ff"/>'
+tile("nexos-clips","#7f9dff","#4c3fd1",'<rect x="162" y="150" width="252" height="292" rx="34" fill="#fff" opacity=".28"/>'+sh(c,9,.16)+c+'<rect x="172" y="196" width="168" height="18" rx="9" fill="#6f86ff"/><rect x="172" y="240" width="132" height="18" rx="9" fill="#c3cee2"/><rect x="172" y="284" width="168" height="18" rx="9" fill="#c3cee2"/><rect x="172" y="328" width="92" height="18" rx="9" fill="#c3cee2"/>')
+k="".join(f'<circle cx="{160+i%5*48}" cy="{262+i//5*50}" r="13" fill="#c9d4e6"/>' for i in range(15) if i!=7)
+c='<rect x="104" y="112" width="304" height="300" rx="44" fill="#fff"/><path d="M104 196v-40q0-44 44-44h216q44 0 44 44v40z" fill="url(#c)"/><rect x="170" y="84" width="24" height="64" rx="12" fill="#fff"/><rect x="318" y="84" width="24" height="64" rx="12" fill="#fff"/>'
+tile("nexos-calendar","#8ef0d2","#1ba7a0",sh(c,10,.16)+c+k+'<circle cx="256" cy="312" r="34" fill="#ff7a6b"/><path d="M241 312l11 11 20-22" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>',lg("c","#22c1ae","#0c8a98"))
+c='<path d="M140 100h232q32 0 32 32v176l-104 104H140q-32 0-32-32V132q0-32 32-32z" fill="#fff"/><path d="M300 412v-72q0-32 32-32h72z" fill="#ffe3a3"/>'
+tile("nexos-notes","#ffd76a","#f59a2c",sh(c,10,.16)+c+'<rect x="150" y="152" width="150" height="22" rx="11" fill="#f5a63c"/><rect x="150" y="206" width="212" height="15" rx="7" fill="#d5dcea"/><rect x="150" y="246" width="188" height="15" rx="7" fill="#d5dcea"/><rect x="150" y="286" width="116" height="15" rx="7" fill="#d5dcea"/>')
+tile("nexos-reminders","#b79bff","#5b3fd6",'<circle cx="256" cy="256" r="136" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="30"/><path d="M256 120a136 136 0 1 1-128 90" fill="none" stroke="#fff" stroke-width="30" stroke-linecap="round"/><path d="M194 262l44 44 86-94" fill="none" stroke="#fff" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>')
+import math
+bl="".join(f'<path d="M{256+math.cos(a)*112:.1f} {256+math.sin(a)*112:.1f}L{256+math.cos(a+1.85)*52:.1f} {256+math.sin(a+1.85)*52:.1f}" stroke="#0e1524" stroke-width="13" stroke-linecap="round"/>' for a in [i*math.pi/3 for i in range(6)])
+tile("nexos-camera","#5d6b8c","#1d2436",'<circle cx="256" cy="264" r="150" fill="#000" opacity=".2"/><circle cx="256" cy="256" r="150" fill="#f4f7fc"/><circle cx="256" cy="256" r="118" fill="url(#o)"/>'+bl+'<circle cx="212" cy="206" r="17" fill="#fff" opacity=".85"/><circle cx="398" cy="118" r="17" fill="#ffb35c"/>','<linearGradient id="o" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5cf2c8"/><stop offset=".5" stop-color="#3f8cff"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient>')
+tile("nexos-memos","#ff8f78","#d6336c","".join(f'<rect x="{x}" y="{256-h}" width="24" height="{2*h}" rx="12" fill="#fff" opacity="{o}"/>' for x,h,o in ((92,26,.7),(134,62,.85),(176,112,1),(218,72,1),(260,136,1),(302,88,1),(344,50,.9),(386,24,.7))))
+dr='<rect x="112" y="296" width="288" height="104" rx="30" fill="#fff"/><circle cx="352" cy="348" r="13" fill="#38c98a"/><rect x="146" y="341" width="110" height="14" rx="7" fill="#c9d5e8"/>'
+tile("nexos-backup","#46d5a5","#0f7f8c",sh(dr,9,.16)+dr+'<path d="M184 128a92 92 0 1 1-20 76" fill="none" stroke="#fff" stroke-width="24" stroke-linecap="round"/><path d="M176 84v52h52" fill="none" stroke="#fff" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/><path d="M256 140v52l34 22" fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>')
+pl='<path d="M398 116L112 236q-16 8 0 16l92 36 34 100q8 16 18 2l142-258q6-20 0-16z" fill="#fff"/><path d="M204 288l132-112-92 134-6 78z" fill="#bcd9ff"/>'
+tile("nexos-share","#6fd0ff","#2b62e8",'<g fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="16"><circle cx="256" cy="256" r="196"/><circle cx="256" cy="256" r="256"/></g>'+sh(pl,9,.16)+pl)
+pc='<rect x="84" y="126" width="280" height="206" rx="28" fill="#fff"/><rect x="104" y="146" width="240" height="166" rx="14" fill="url(#q)"/><rect x="194" y="332" width="60" height="38" fill="#fff"/><rect x="156" y="364" width="136" height="20" rx="10" fill="#fff"/>'
+pn='<rect x="300" y="204" width="122" height="216" rx="28" fill="#10182a"/><rect x="311" y="215" width="100" height="194" rx="19" fill="url(#p)"/><rect x="344" y="224" width="34" height="9" rx="4" fill="#10182a"/>'
+tile("nexos-mirror","#9aa8ff","#5136c9",sh(pc,9,.16)+pc+sh(pn,8,.2)+pn,lg("q","#4fb0ff","#6f5cf5")+lg("p","#ffb35c","#ff6b81"))
+ky='<circle cx="190" cy="226" r="78" fill="none" stroke="#fff" stroke-width="38"/><path d="M246 282l126 126M330 366l38-38M294 330l30-30" fill="none" stroke="#fff" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>'
+tile("nexos-passwords","#ffc65c","#c9702a",sh(ky,9,.18)+ky)
+bx=lambda x:f'<rect x="{x}" y="176" width="126" height="160" rx="26" fill="#fff"/><rect x="{x+24}" y="204" width="78" height="54" rx="10" fill="#d8e6fb"/><circle cx="{x+63}" cy="300" r="12" fill="#38c98a"/>'
+tile("nexos-transfer","#58c7ff","#3b45d6",sh(bx(76)+bx(310),9,.16)+bx(76)+bx(310)+'<path d="M196 128q60-44 120 0M316 128l-6-38M316 128l-38 6M316 384q-60 44-120 0M196 384l6 38M196 384l38-6" fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>')
+mo='<rect x="92" y="112" width="328" height="238" rx="32" fill="#fff"/><rect x="112" y="132" width="288" height="198" rx="18" fill="#0b1430"/><rect x="222" y="350" width="68" height="36" fill="#fff"/><rect x="180" y="378" width="152" height="22" rx="11" fill="#fff"/>'
+tile("nexos-saver","#5868b8","#23285c",sh(mo,9,.18)+mo+'<path d="M112 270q70-70 144-20t144-26v88q0 18-18 18H130q-18 0-18-18z" fill="#3fc7b4"/><path d="M112 306q80-46 150-6t138-26v38q0 18-18 18H130q-18 0-18-18z" fill="#4b7ff2"/><path d="M322 160a34 34 0 1 0 38 48 30 30 0 0 1-38-48z" fill="#ffe3a3"/>')
 def trash(name,full):
     inner='<path d="M178 168q30-46 66-14 28-44 60-6 34-10 34 26z" fill="#eaf1fb"/><path d="M206 168q14-34 42-14 20-22 44 14z" fill="#cbd9ec"/>' if full else ''
     open(f"{OUT}/apps/{name}.svg","w").write(f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><defs>{lg("b","#f6f9fe","#a9b8cf","0,0,1,0")}{lg("r","#ffffff","#c4d0e2")}</defs>
@@ -152,6 +179,35 @@ w("alarm",'<circle cx="12" cy="13" r="7.500"/><path d="M12 9v4.200l2.800 1.600M4
 w("timer",'<circle cx="12" cy="13.500" r="7.500"/><path d="M12 13.500V9.500M9.500 3h5M12 3v3M18 7.500l1.300-1.300"/>')
 w("edit",'<path d="M19.500 12.500V17A2.500 2.500 0 0 1 17 19.500H7A2.500 2.500 0 0 1 4.500 17V7A2.500 2.500 0 0 1 7 4.500h4.500M10 14l.5-2.800L18 3.700l2.300 2.300-7.500 7.500z"/>')
 w("nesu",'<circle cx="12" cy="12" r="9"/><path d="M8.200 10.500v3M12 7.800v8.400M15.800 10.500v3"/>')
+# --- for 1.5
+w("record",'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="#000"/>')
+w("area",'<path d="M4 8V6.500A2.500 2.500 0 0 1 6.500 4H8M16 4h1.500A2.500 2.500 0 0 1 20 6.500V8M20 16v1.500a2.500 2.500 0 0 1-2.500 2.500H16M8 20H6.500A2.500 2.500 0 0 1 4 17.500V16M12 9v6M9 12h6"/>')
+w("pen",'<path d="M4 20l1.200-4.800L16 4.400a2 2 0 0 1 2.800 0l.8.8a2 2 0 0 1 0 2.800L8.800 18.800zM14 6.500l3.500 3.500"/>')
+w("marker",'<path d="M8 14.500 16.500 4l4 3.300L12 17.800zM8 14.500l-1.200 3.200 1.900 1.600 3.300-1.500M4 21h12"/>')
+w("arrow",'<path d="M5 19 19 5M10 5h9v9"/>')
+w("line",'<path d="M5 19 19 5"/>')
+w("square",'<rect x="4.500" y="5.500" width="15" height="13" rx="2.500"/>')
+w("circle",'<circle cx="12" cy="12" r="8"/>')
+w("letter",'<path d="M5.500 7V5h13v2M12 5v14M9 19h6"/>')
+w("undo",'<path d="M8.500 5 4 9.500 8.500 14M4.500 9.500H15a5 5 0 0 1 0 10h-4"/>')
+w("redo",'<path d="M15.500 5 20 9.500 15.500 14M19.500 9.500H9a5 5 0 0 0 0 10h4"/>')
+w("crop",'<path d="M7 2.500V14.500A2.500 2.500 0 0 0 9.500 17H21.500M2.500 7H14.500A2.500 2.500 0 0 1 17 9.500V21.500"/>')
+w("hide",'<path d="M4 4h5v5H4zM14 4h5v5h-5zM9 9h5v5H9zM4 14h5v5H4zM14 14h5v5h-5z"/>')
+w("clip",'<path d="M9 4.500H7.500A2.500 2.500 0 0 0 5 7v11a2.500 2.500 0 0 0 2.500 2.500h9A2.500 2.500 0 0 0 19 18V7a2.500 2.500 0 0 0-2.500-2.500H15M9.500 3h5v3.500h-5zM9 12h6M9 16h4"/>')
+w("smile",'<circle cx="12" cy="12" r="9"/><path d="M8.500 14.200a4.300 4.300 0 0 0 7 0M9 9.500v.5M15 9.500v.5"/>')
+w("pin",'<path d="M9 4h6l-.8 6 3.300 3.500H6.500L9.800 10zM12 13.500V20"/>')
+w("camera",'<path d="M4 9a2 2 0 0 1 2-2h2l1.500-2.500h5L16 7h2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.500"/>')
+w("video-cam",'<rect x="3" y="6.500" width="12.500" height="11" rx="2.500"/><path d="M15.500 11 21 8v8l-5.500-3z"/>')
+w("calendar",'<rect x="4" y="5" width="16" height="15.500" rx="2.500"/><path d="M4 10h16M8.500 3v4M15.500 3v4M8 14h.500M12 14h.500M16 14h.500M8 17h.500M12 17h.500"/>')
+w("note",'<path d="M6.500 4h11A2.500 2.500 0 0 1 20 6.500V14l-6 6H6.500A2.500 2.500 0 0 1 4 17.500v-11A2.500 2.500 0 0 1 6.500 4zM14 20v-3.500a2.500 2.500 0 0 1 2.500-2.500H20M8 9h8M8 13h4"/>')
+w("checklist",'<path d="M4 6.500 5.500 8 8.500 5M4 12.500 5.500 14l3-3M4 18.500 5.500 20l3-3M12 6.500h8M12 12.500h8M12 18.500h8"/>')
+w("key",'<circle cx="8.500" cy="15.500" r="4.500"/><path d="M12 12 20 4M16.500 7.500 19 10M14 10l1.500 1.500"/>')
+w("eye",'<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/>')
+w("share",'<path d="M12 15V3.500M8 7l4-4 4 4M7 11H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-1"/>')
+w("backup",'<path d="M4.500 12a7.500 7.500 0 1 0 2.300-5.400M4 3.500V7.500h4M12 8v4.500l3 2"/>')
+w("mirror",'<rect x="3" y="4.500" width="13" height="10" rx="2"/><rect x="14" y="9" width="7" height="12" rx="1.800" fill="#fff" fill-opacity="0"/><path d="M6 18h5M8.500 14.500V18"/>')
+w("filter",'<circle cx="9" cy="10" r="5"/><circle cx="15" cy="10" r="5"/><circle cx="12" cy="15" r="5"/>')
+w("sort",'<path d="M7 5v14M4 16l3 3 3-3M13 7h7M13 12h5M13 17h3"/>')
 hs="M150 128c14-10 36-8 46 8l30 50c9 15 5 34-9 45l-24 19c22 44 55 77 99 99l19-24c11-14 30-18 45-9l50 30c16 10 18 32 8 46l-22 30c-13 18-36 25-57 18C228 404 118 294 82 187c-7-21 0-44 18-57z"
 tile("nexos-phone","#4fe3a8","#0f9f83",f'<g transform="translate(30 18) scale(.86)">{sh(f"""<path d="{hs}" fill="#0a4a40"/>""",10,.22)}<path d="{hs}" fill="#fff"/></g><g transform="translate(272 104)"><path d="M26 0h108a26 26 0 0 1 26 26v52a26 26 0 0 1-26 26H72l-34 30v-30H26A26 26 0 0 1 0 78V26A26 26 0 0 1 26 0z" fill="#fff" opacity=".94"/><circle cx="44" cy="52" r="10" fill="#12a386"/><circle cx="80" cy="52" r="10" fill="#12a386"/><circle cx="116" cy="52" r="10" fill="#12a386"/></g>')
 def glow(i,c,o=1): return f'<radialGradient id="{i}"><stop offset="0" stop-color="{c}" stop-opacity="{o}"/><stop offset="1" stop-color="{c}" stop-opacity="0"/></radialGradient>'

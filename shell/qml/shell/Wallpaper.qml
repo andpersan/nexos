@@ -12,11 +12,12 @@ Window {
     LS.Window.scope: "nexos-wallpaper"
     LS.Window.keyboardInteractivity: LS.Window.KeyboardInteractivityNone
     width: screen.width; height: screen.height; visible: true; color: "#0A1020"
-    readonly property string path: Theme.wallpaper
+    readonly property string path: Theme.paperNow
     readonly property bool plain: path[0] === "#"
     property bool flip: false
-    onPathChanged: if (path[0] === "#") { a.source = ""; b.source = ""; a.opacity = 0; b.opacity = 0 } else { const n = flip ? a : b; if (n.source == "file://" + path) n.source = ""; n.source = "file://" + path }
-    Component.onCompleted: if (path[0] !== "#") a.source = "file://" + path
+    onPathChanged: if (path[0] === "#") { a.source = ""; b.source = ""; a.opacity = 0; b.opacity = 0 } else { const n = flip ? a : b, s = src(); if (n.source == s) n.source = ""; n.source = s }
+    function src() { return path.startsWith("living:") ? "image://pic/0/" + Math.round(width * screen.devicePixelRatio) + "/" + Math.round(height * screen.devicePixelRatio) + "/" + encodeURIComponent(path) : "file://" + path }
+    Component.onCompleted: if (path[0] !== "#") a.source = src()
     readonly property int fit: ({ fit: Image.PreserveAspectFit, stretch: Image.Stretch, center: Image.Pad, tile: Image.Tile })[Config.wallpaperFit] ?? Image.PreserveAspectCrop
     Image { visible: w.plain; anchors.fill: parent; source: w.plain ? "image://pic/0/" + w.width + "/" + w.height + "/" + encodeURIComponent(w.path) : "" }
     Item {
@@ -27,6 +28,7 @@ Window {
         Pic { id: b; onStatusChanged: if (status === Image.Ready) { w.flip = true; opacity = 1; z = 1; a.z = 0; clear.restart() } }
         Timer { id: clear; interval: 900; onTriggered: { const o = w.flip ? a : b; o.opacity = 0; o.source = "" } }
     }
+    WallFx { anchors.fill: parent; calm: !w.shell.ready || w.shell.saving || w.shell.nesu.locked || Windows.list.some(x => !x.minimized && (x.maximized || x.fullscreen)) }
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: e => { icons.sel = ""; if (e.button === Qt.RightButton) w.shell.toggle("desktop", e.x, { x: e.x, y: e.y }); else w.shell.closeAll() } }
     Widgets { anchors.fill: parent; visible: Qt.application.screens.length < 2 || w.screen.name === Qt.application.screens[0].name; shell: w.shell; opacity: w.shell.ready ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 600 } } }

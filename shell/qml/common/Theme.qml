@@ -8,6 +8,8 @@ QtObject {
     readonly property string buttons: Config.buttonsStyle || "color"
     readonly property bool solid: !Config.glass || Config.lite
     readonly property bool still: Config.reduceMotion === true
+    property string moment: ""              // set by the shell every ten minutes, for wallpapers that change with the time
+    readonly property string paperNow: wallpaper.startsWith("living:") ? wallpaper + "@" + moment : wallpaper
     readonly property string wallpaper: Config.wallpaperAuto && dark ? Config.wallpaperDark : Config.wallpaper
     readonly property color bg: dark ? "#1D1F26" : "#F5F6F9"
     readonly property color side: dark ? "#25272F" : "#E9EBF1"
@@ -41,6 +43,7 @@ QtObject {
         { name: "Desk", set: { wallpaper: paper("Ocean"), wallpaperDark: paper("Flow Dark"), dockStyle: "edge", dockSize: 40, dockGap: 10, dockMark: "line", dockMagnify: false, buttonsSide: "right", buttonsStyle: "symbols", corners: 8 } }]
     function useLook(o) { Config.merge(Object.assign({}, lookBase, o)) }
     function readLook() { const v = {}; for (const k of lookKeys) v[k] = Config[k]; return v }
+    function emo(s) { return String(s).replace(/\ufe0f(?=\u200d)/g, "") } // joined emoji only join without this invisible sign
     function a(c, o) { return Qt.rgba(c.r, c.g, c.b, o) }
     function t(ms) { return still ? 0 : ms / Math.max(0.3, Config.animSpeed || 1) }
 }

@@ -47,7 +47,8 @@ jobs:
         run: |
           (cd out && sha256sum Nexos.iso > Nexos.iso.sha256)
           cp "release/Run Nexos in VirtualBox.cmd" Run-Nexos-in-VirtualBox.cmd
-          gh release create "v$V" --target "$GITHUB_SHA" --title "Nexos $V" --notes-file NOTES.md out/Nexos.iso out/Nexos.iso.sha256 Run-Nexos-in-VirtualBox.cmd release/README.txt
+          cp "overlay/usr/share/nexos/transfer/Nexos Transfer.exe" Nexos.Transfer.exe
+          gh release create "v$V" --target "$GITHUB_SHA" --title "Nexos $V" --notes-file NOTES.md out/Nexos.iso out/Nexos.iso.sha256 Run-Nexos-in-VirtualBox.cmd Nexos.Transfer.exe release/README.txt
 
       - name: Send the update to Nexos computers
         if: steps.v.outputs.new == 'yes'

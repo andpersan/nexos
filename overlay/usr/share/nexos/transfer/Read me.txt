@@ -1,0 +1,14 @@
+Nexos Transfer
+==============
+
+Your files are in the folders next to this text. You can open them like any other folder.
+
+On Windows, "Nexos Transfer.exe" makes it easier: it shows everything that is on the drive,
+you tick what you want, and it puts each file where it belongs. It can also pack up a Windows PC
+to move to Nexos.
+
+Windows may say "Windows protected your PC", because the program is new and has no paid certificate.
+Click "More info" and then "Run anyway". Its source code is at https://github.com/andpersan/nexos
+in the "windows" folder.
+
+On Nexos, open the app called Transfer.

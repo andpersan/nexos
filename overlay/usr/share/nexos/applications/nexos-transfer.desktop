@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Transfer
+Comment=Move your files and settings to another computer
+Exec=nexos transfer
+Icon=nexos-transfer
+Categories=System;Utility;
+Keywords=migrate;move;windows;usb;hard drive;copy;
+StartupWMClass=org.nexos.transfer

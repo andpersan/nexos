@@ -5,14 +5,12 @@ V="WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_DATA_DIRS WA
 dbus-update-activation-environment --systemd $V 2>/dev/null
 nexos apply; xdg-user-dirs-update 2>/dev/null
 for a in /usr/lib/x86_64-linux-gnu/polkit-mate/polkit-mate-authentication-agent-1 /usr/libexec/polkit-mate-authentication-agent-1; do [ -x $a ] && { $a & break; }; done
-if [ ! -d /run/live/medium ]; then
-  L=$(jq -r '.lockAfter // 10' "$HOME/.config/nexos/settings.json" 2>/dev/null || echo 10)
-  [ "${L:-0}" -gt 0 ] 2>/dev/null && swayidle -w timeout $((L*60)) nexos-lock before-sleep nexos-lock &
-fi
+nexos-idle
 [ -d /run/live/medium ] || nexos-updates watch &
 (sleep 40; nexos-lock prepare) &
 (sleep 6; nexos autostart) &   # apps chosen in Task Manager > Startup apps
 mkdir -p "$HOME/Desktop"
+[ -e "$HOME/.config/Thunar/uca.xml" ] || { mkdir -p "$HOME/.config/Thunar"; cp /usr/share/nexos/thunar-uca.xml "$HOME/.config/Thunar/uca.xml"; }   # right-click actions in Files
 # The desktop counts as up once the shell has stayed alive for a moment
 (sleep 5; pgrep -u "$(id -u)" -f "^nexos shell" >/dev/null && : > "$XDG_RUNTIME_DIR/nexos-up" && rm -f /tmp/nexos-desktop-error) &
 i=0

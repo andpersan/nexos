@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Voice Memos
+Comment=Record what you hear or say
+Exec=nexos memos
+Icon=nexos-memos
+Categories=AudioVideo;
+Keywords=record;voice;audio;microphone;sound;
+StartupWMClass=org.nexos.memos

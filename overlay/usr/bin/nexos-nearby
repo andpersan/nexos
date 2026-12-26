@@ -1,0 +1,256 @@
+#!/usr/bin/python3 -I
+"""Sends files to devices on the same network and receives them. Speaks the LocalSend protocol, so the free LocalSend app on phones,
+Windows, Mac and Linux can take part.
+  nexos-nearby serve <name> <folder>       receives until it's stopped. Events come out as lines of JSON.
+  nexos-nearby answer <id> yes|no          lets one in, or not
+  nexos-nearby find <name>                 looks for devices
+  nexos-nearby send <name> <address> <port> <http|https> <fingerprint or -> <pin or -> <file>...
+  nexos-nearby text <name> <address> <port> <http|https> <fingerprint or -> <text>"""
+import concurrent.futures, datetime, hashlib, http.client, http.server, json, mimetypes, os, re, secrets, socket, socketserver, ssl, struct, subprocess, sys, threading, time, urllib.parse
+GROUP, PORT = "224.0.0.167", int(os.environ.get("NEXOS_NEARBY_PORT", "53317")); API = "/api/localsend/v2/"; HOME = os.path.expanduser("~"); BOX = HOME + "/.local/share/nexos/nearby"; ASK = os.environ.get("XDG_RUNTIME_DIR", "/tmp") + "/nexos-nearby"
+out = threading.Lock()
+def say(**o):
+    with out:
+        try: print(json.dumps(o, ensure_ascii=False), flush=True)
+        except (BrokenPipeError, OSError): os._exit(0)
+def identity():
+    c, k = BOX + "/cert.pem", BOX + "/key.pem"
+    if not (os.path.exists(c) and os.path.exists(k)):
+        os.makedirs(BOX, mode=0o700, exist_ok=True); old = os.umask(0o077)
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "3650", "-subj", "/CN=Nexos", "-keyout", k, "-out", c], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); os.umask(old)
+    return c, k, hashlib.sha256(ssl.PEM_cert_to_DER_cert(open(c).read())).hexdigest().upper()
+CERT, SECRET, ME = ("", "", "") if len(sys.argv) < 2 or sys.argv[1] == "answer" else identity()
+def info(name, port, **k): return dict(alias=name, version="2.0", deviceModel="Nexos", deviceType="desktop", fingerprint=ME, port=port, protocol="https", download=False, **k)
+def addresses():
+    try: l = json.loads(subprocess.run(["ip", "-j", "-4", "addr"], capture_output=True, text=True).stdout)
+    except Exception: return []
+    return [(a["local"], a.get("prefixlen", 24)) for i in l if "UP" in i.get("flags", []) and i["ifname"] != "lo" and not i["ifname"].startswith(("waydroid", "docker", "virbr", "veth")) for a in i.get("addr_info", [])]
+def call(proto, ip, port, path, body=None, timeout=4, length=None, pin=None):
+    """one request. pin: the fingerprint the certificate has to have"""
+    if proto == "https":
+        x = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT); x.check_hostname = False; x.verify_mode = ssl.CERT_NONE; x.load_cert_chain(CERT, SECRET)   # the app wants to see who's calling, too
+        c = http.client.HTTPSConnection(ip, port, timeout=timeout, context=x); c.connect()
+        if pin and pin != "-" and hashlib.sha256(c.sock.getpeercert(True)).hexdigest().upper() != pin.upper(): c.close(); raise ConnectionError("somebody else")
+    else: c = http.client.HTTPConnection(ip, port, timeout=timeout)
+    if body is None or isinstance(body, dict): b = json.dumps(body).encode() if body is not None else b""; c.request("POST", path, b, {"Content-Type": "application/json", "Content-Length": str(len(b))})
+    else: c.request("POST", path, body, {"Content-Type": "application/octet-stream", "Content-Length": str(length)})
+    r = c.getresponse(); d = r.read(4 << 20); c.close(); return r.status, d
+# ---------------------------------------------------------------- finding each other
+class Air:
+    def __init__(s, name, port, heard):
+        s.name, s.port, s.heard = name, port, heard; s.r = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.r.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try: s.r.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+        except OSError: pass
+        s.r.bind(("", PORT)); s.joined = set(); s.join(); threading.Thread(target=s.listen, daemon=True).start()
+    def join(s):
+        for a, _ in addresses():
+            if a in s.joined: continue
+            try: s.r.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, socket.inet_aton(GROUP) + socket.inet_aton(a)); s.joined.add(a)
+            except OSError: pass
+    def shout(s, announce=True):
+        s.join(); m = json.dumps(info(s.name, s.port, announce=announce, announcement=announce)).encode()
+        for a, _ in addresses():
+            try: k = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); k.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton(a)); k.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 1); k.sendto(m, (GROUP, PORT)); k.close()
+            except OSError: pass
+    def listen(s):
+        while True:
+            try: d, (ip, _) = s.r.recvfrom(65000); m = json.loads(d)
+            except (OSError, ValueError): time.sleep(.05); continue
+            if isinstance(m, dict) and m.get("fingerprint") != ME and m.get("alias"): s.heard(m, ip, bool(m.get("announce", m.get("announcement"))))
+    def reply(s, m, ip):
+        try: call(m.get("protocol", "https"), ip, int(m.get("port", PORT)), API + "register", info(s.name, s.port), 3)
+        except Exception: s.shout(False)
+# ---------------------------------------------------------------- the server
+class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    daemon_threads = True; request_queue_size = 16
+    def handle_error(s, *a): pass
+    def server_bind(s): socketserver.TCPServer.server_bind(s); s.server_name, s.server_port = "nexos", s.server_address[1]   # the usual way asks the internet for a name first
+def server(handler, port):
+    x = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); x.load_cert_chain(CERT, SECRET); s = Server(("", port), handler); s.socket = x.wrap_socket(s.socket, server_side=True, do_handshake_on_connect=False); threading.Thread(target=s.serve_forever, daemon=True).start(); return s
+class Handler(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"; timeout = 40; server_version = "Nexos"; sys_version = ""
+    def log_message(s, *a): pass
+    def give(s, code, o=None):
+        b = json.dumps(o).encode() if o is not None else b""; s.send_response(code)
+        if b: s.send_header("Content-Type", "application/json")
+        if code != 204: s.send_header("Content-Length", str(len(b)))
+        s.end_headers(); s.wfile.write(b)
+    def body(s):
+        try: n = int(s.headers.get("Content-Length") or 0)
+        except ValueError: return None
+        if n > 4 << 20 or n < 0: return None
+        try: o = json.loads(s.rfile.read(n) or b"{}"); return o if isinstance(o, dict) else None
+        except ValueError: return None
+    def do_GET(s):
+        if s.path.split("?")[0] in ("/api/localsend/v1/info", API + "info"): s.give(200, info(NAME, PORT_))
+        else: s.give(404)
+    def do_POST(s):
+        u = urllib.parse.urlsplit(s.path); q = dict(urllib.parse.parse_qsl(u.query)); p = u.path; ip = s.client_address[0]
+        if p in (API + "register", "/api/localsend/v1/register"):
+            m = s.body()
+            if m and m.get("alias") and m.get("fingerprint") != ME: HEARD(m, ip, False)
+            s.give(200, info(NAME, PORT_))
+        elif SAVE and p == API + "prepare-upload": prepare(s, s.body(), ip)
+        elif SAVE and p == API + "upload": upload(s, q, ip)
+        elif SAVE and p == API + "cancel": cancel(q, ip); s.give(200)
+        else: s.close_connection = True; s.give(404)
+NAME = ""; PORT_ = PORT; HEARD = lambda *a: None; SAVE = ""
+# ---------------------------------------------------------------- receiving
+class Session: pass
+now = None; gate = threading.Lock()
+def clean(n): # a path inside the folder, whatever the other side calls it
+    l = [re.sub(r"[\x00-\x1f\x7f]", "", x).strip()[:200] for x in str(n).replace("\\", "/").split("/")]; l = [x.lstrip(".") or "file" for x in l if x and x not in (".", "..")]; return "/".join(l[-8:]) or "file"
+def free(p):
+    b, e = os.path.splitext(p); i = 2; q = p
+    while os.path.lexists(q): q = f"{b} ({i}){e}"; i += 1
+    return q
+def over(s):
+    global now
+    with gate:
+        if now is s: now = None
+def prepare(h, m, ip):
+    global now
+    fs = m.get("files") if m else None; who = m.get("info") if m else None
+    if not isinstance(fs, dict) or not isinstance(who, dict) or not 0 < len(fs) <= 5000: return h.give(400)
+    s = Session()
+    try: s.files = {str(k): dict(name=clean(f["fileName"]), size=int(f["size"]), type=str(f.get("fileType", "")), sha=f.get("sha256"), t=(f.get("metadata") or {}).get("modified")) for k, f in fs.items()}
+    except (KeyError, TypeError, ValueError, AttributeError): return h.give(400)
+    if any(f["size"] < 0 for f in s.files.values()): return h.give(400)
+    name = re.sub(r"[\x00-\x1f<>&]", "", str(who.get("alias", "Somebody")))[:60]; one = next(iter(fs.values())); s.ip = ip; s.name = name; s.id = secrets.token_hex(8); s.total = sum(f["size"] for f in s.files.values()); s.done = 0; s.left = set(s.files); s.token = {k: secrets.token_hex(16) for k in s.files}; s.stop = False; s.saved = []; s.at = time.monotonic(); s.tops = {}
+    if len(fs) == 1 and isinstance(one.get("preview"), str) and str(one.get("fileType", "")).startswith("text"): say(e="text", who=name, t=one["preview"][:20000]); return h.give(204)
+    st = os.statvfs(SAVE)
+    if s.total + 50e6 > st.f_bavail * st.f_frsize: say(e="full", who=name); return h.give(500)
+    with gate:
+        if now and time.monotonic() - now.at < 90: return h.give(409)
+        now = s
+    s.ok = None; say(e="ask", id=s.id, who=name, kind=str(who.get("deviceType") or ""), n=len(s.files), bytes=s.total, names=[f["name"] for f in list(s.files.values())[:3]])
+    f = ASK + "/" + s.id; end = time.monotonic() + 60; h.connection.settimeout(None)
+    while time.monotonic() < end and not s.stop:
+        try: s.ok = open(f).read().strip() == "yes"; os.remove(f); break
+        except OSError: time.sleep(.1)
+    if not s.ok: over(s); say(e="off", id=s.id); return h.give(403)
+    s.at = time.monotonic(); h.connection.settimeout(40); h.give(200, dict(sessionId=s.id, files=s.token))
+def upload(h, q, ip):
+    s = now; k = q.get("fileId"); h.close_connection = True
+    if not (q.get("sessionId") and k and q.get("token")): return h.give(400)
+    if not s or s.id != q["sessionId"] or s.ip != ip or not s.ok or k not in s.files or not secrets.compare_digest(s.token[k], q["token"]): return h.give(403)
+    with gate:
+        if k not in s.left: return h.give(409)
+        s.left.discard(k)
+    f = s.files[k]; part = f["name"].split("/")
+    with gate: # a folder keeps its name for the whole transfer, but never mixes with one that was here
+        if len(part) > 1: part[0] = s.tops.setdefault(part[0], os.path.basename(free(SAVE + "/" + part[0])))
+        to = SAVE + "/" + "/".join(part); os.makedirs(os.path.dirname(to), exist_ok=True); to = free(to); tmp = to + ".part"; o = open(tmp, "wb")
+    try: n = int(h.headers.get("Content-Length") or -1)
+    except ValueError: n = -1
+    chunked = "chunked" in (h.headers.get("Transfer-Encoding") or "").lower(); sha = hashlib.sha256(); got = 0; good = False
+    try:
+        while True:
+            if chunked:
+                m = int(h.rfile.readline(40).split(b";")[0] or b"0", 16); d = h.rfile.read(m) if m else b""; h.rfile.readline(4)
+            else: d = h.rfile.read(min(1 << 18, n - got)) if n >= 0 and got < n else b"" if n >= 0 else h.rfile.read(1 << 18)
+            if not d: break
+            got += len(d)
+            if got > f["size"] or s.stop: break
+            o.write(d); sha.update(d); s.done += len(d); t = time.monotonic()
+            if t - s.at > .15: s.at = t; say(e="p", id=s.id, p=s.done, of=s.total, who=s.name)
+        good = got == f["size"] and not s.stop
+    except (OSError, ValueError): pass
+    o.close()
+    if good and f["sha"] and str(f["sha"]).lower() != sha.hexdigest(): os.remove(tmp); s.left.add(k); return h.give(422)
+    if not good: os.remove(tmp); s.stop = True; over(s); say(e="fail", id=s.id, who=s.name); return h.give(500)
+    os.replace(tmp, to)
+    try: m = datetime.datetime.fromisoformat(str(f["t"]).replace("Z", "+00:00")).timestamp(); os.utime(to, (m, m))
+    except (ValueError, OSError, OverflowError): pass
+    with gate: s.saved.append(to); last = len(s.saved) == len(s.files)   # several can come at the same time
+    h.give(200)
+    if last: over(s); say(e="done", id=s.id, who=s.name, n=len(s.saved), bytes=s.done, path=s.saved[0], folder=SAVE, names=[os.path.basename(p) for p in s.saved[:3]])
+def cancel(q, ip):
+    s = now
+    if s and s.ip == ip: s.stop = True; over(s); say(e="off" if not s.ok else "fail", id=s.id, who=s.name)
+def serve(name, folder):
+    global NAME, PORT_, SAVE; NAME, SAVE = name, folder; os.makedirs(folder, exist_ok=True); os.makedirs(ASK, mode=0o700, exist_ok=True)
+    for f in os.listdir(ASK): os.remove(ASK + "/" + f)
+    for p in [PORT] + list(range(PORT + 1, PORT + 9)):
+        try: server(Handler, p); PORT_ = p; break
+        except OSError: continue
+    else: say(e="error"); return 1
+    air = None; seen = {}
+    def heard(m, ip, ask):
+        if ask and time.monotonic() - seen.get(ip, 0) > .8: seen[ip] = time.monotonic(); threading.Thread(target=air.reply, args=(m, ip), daemon=True).start()
+    air = Air(name, PORT_, heard); say(e="ready", port=PORT_); last = None; n = 0
+    while True: # say hello whenever the network changed
+        a = addresses()
+        if a != last or n % 60 == 0: last = a; air.shout()
+        n += 1; time.sleep(5)
+        if os.getppid() == 1: return 0
+# ---------------------------------------------------------------- looking around
+def find(name):
+    global NAME, PORT_, HEARD; NAME = name; known = {}
+    def heard(m, ip, ask):
+        k = str(m.get("fingerprint")); d = dict(id=k, name=str(m.get("alias"))[:60], ip=ip, port=int(m.get("port", PORT)), proto=m.get("protocol", "https"), kind=str(m.get("deviceType") or "desktop"), model=str(m.get("deviceModel") or ""))
+        if known.get(k) != d: known[k] = d; say(dev=d)
+    HEARD = heard; s = server(Handler, 0); PORT_ = s.server_address[1]; air = Air(name, PORT_, heard)
+    def knock(ip):
+        for proto in ("https", "http"):
+            try:
+                c, d = call(proto, ip, PORT, API + "register", info(name, PORT_), 1.2)
+                if c == 200: m = json.loads(d); m.setdefault("port", PORT); m["protocol"] = proto; m["fingerprint"] != ME and heard(m, ip, False); return
+            except (OSError, ValueError, KeyError, http.client.HTTPException): pass
+    n = 0
+    while True:
+        air.shout(); n += 1; time.sleep(1 if n < 5 else 4)
+        if n == 2 or n % 15 == 0: # networks that don't pass on announcements: try every address
+            import ipaddress; l = [str(h) for a, p in addresses() for h in ipaddress.ip_network(f"{a}/{max(24, p)}", False).hosts() if str(h) != a]
+            with concurrent.futures.ThreadPoolExecutor(64) as x: list(x.map(knock, l[:1024]))
+        if os.getppid() == 1: return
+class Reader: # counts what goes out
+    def __init__(s, f, m): s.f, s.m = f, m
+    def read(s, n=-1):
+        d = s.f.read(1 << 18 if n < 0 else max(n, 1 << 18)); s.m.done += len(d); t = time.monotonic()
+        if t - s.m.at > .12: s.m.at = t; say(p=s.m.done, of=s.m.total, f=s.m.name)
+        return d
+def send(name, ip, port, proto, finger, pin, paths):
+    fs = {}; port = int(port)
+    for p in paths:
+        p = os.path.abspath(p)
+        if os.path.isdir(p):
+            for r, _, l in os.walk(p):
+                for f in l:
+                    q = os.path.join(r, f)
+                    if os.path.isfile(q): fs["f%d" % len(fs)] = (q, os.path.basename(p) + "/" + os.path.relpath(q, p))
+        elif os.path.isfile(p): fs["f%d" % len(fs)] = (p, os.path.basename(p))
+    if not fs: say(error="none"); return 1
+    files = {k: dict(id=k, fileName=n, size=os.path.getsize(p), fileType=mimetypes.guess_type(p)[0] or "application/octet-stream", sha256=None, preview=None, metadata=dict(modified=datetime.datetime.fromtimestamp(os.path.getmtime(p), datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), accessed=None)) for k, (p, n) in fs.items()}
+    return give(name, ip, port, proto, finger, pin, files, fs)
+def give(name, ip, port, proto, finger, pin, files, fs):
+    say(wait=True)
+    try: c, d = call(proto, ip, port, API + "prepare-upload" + ("?pin=" + urllib.parse.quote(pin) if pin != "-" else ""), dict(info=info(name, PORT), files=files), 75, pin=finger)
+    except (OSError, http.client.HTTPException) as e: say(error="gone", why=str(e)); return 1
+    if c == 204: say(done=True, n=len(files)); return 0
+    if c != 200: say(error={401: "pin", 403: "no", 409: "busy", 429: "busy"}.get(c, "gone"), code=c); return 1
+    o = json.loads(d); sid = o["sessionId"]; tok = o["files"]
+    class M: pass
+    m = M(); m.done = 0; m.at = 0; m.total = sum(files[k]["size"] for k in tok if k in files); m.name = ""; import signal
+    def stop(*_):
+        try: call(proto, ip, port, API + "cancel?sessionId=" + sid, None, 3, pin=finger)
+        except Exception: pass
+        say(stopped=True); os._exit(3)
+    signal.signal(signal.SIGTERM, stop); signal.signal(signal.SIGINT, stop)
+    for k, t in tok.items():
+        if k not in fs: continue
+        p, n = fs[k]; m.name = os.path.basename(n)
+        try:
+            with open(p, "rb") as f: c, d = call(proto, ip, port, API + "upload?" + urllib.parse.urlencode(dict(sessionId=sid, fileId=k, token=t)), Reader(f, m), 60, length=files[k]["size"], pin=finger)
+        except (OSError, http.client.HTTPException) as e: say(error="gone", why=str(e)); return 1
+        if c != 200: say(error="gone", code=c); return 1
+    say(p=m.total, of=m.total, f=""); say(done=True, n=len(tok), bytes=m.total); return 0
+a = sys.argv[1:]
+try:
+    if a[:1] == ["serve"] and len(a) == 3: sys.exit(serve(a[1], a[2]))
+    elif a[:1] == ["answer"] and len(a) == 3 and re.fullmatch(r"[0-9a-f]{16}", a[1]): os.makedirs(ASK, mode=0o700, exist_ok=True); open(ASK + "/." + a[1], "w").write(a[2]); os.replace(ASK + "/." + a[1], ASK + "/" + a[1])
+    elif a[:1] == ["find"] and len(a) == 2: find(a[1])
+    elif a[:1] == ["send"] and len(a) > 7: sys.exit(send(*a[1:7], a[7:]))
+    elif a[:1] == ["text"] and len(a) == 7: sys.exit(give(a[1], a[2], int(a[3]), a[4], a[5], "-", {"t": dict(id="t", fileName="message.txt", size=len(a[6].encode()), fileType="text/plain", sha256=None, preview=a[6])}, {}))
+    else: print(__doc__); sys.exit(2)
+except KeyboardInterrupt: pass

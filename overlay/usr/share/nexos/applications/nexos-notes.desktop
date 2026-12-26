@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Notes
+Comment=Write things down
+Exec=nexos notes
+Icon=nexos-notes
+Categories=Office;Utility;
+Keywords=note;memo;write;list;
+StartupWMClass=org.nexos.notes

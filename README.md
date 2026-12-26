@@ -14,7 +14,7 @@ More help is in [README.txt](release/README.txt).
 
 ## Make it yours
 
-Pick a look in **Settings > Appearance** to change the whole desktop at once, or change each part yourself: dock, menu bar, windows, colors, wallpapers, widgets and screen corners. **Ctrl + Shift + Esc** opens the Task Manager.
+Pick a look in **Settings > Appearance** to change the whole desktop at once, or change each part yourself: dock, menu bar, windows, colors, wallpapers, widgets and screen corners. **Ctrl + Shift + Esc** opens the Task Manager, **Super + Shift + 5** takes pictures and films the screen, **Super + V** shows everything you copied, and **Super + .** opens the emoji.
 
 ## Nesu and your phone
 
@@ -23,6 +23,12 @@ Pick a look in **Settings > Appearance** to change the whole desktop at once, or
 **Settings > Phone** links your phone, so you can call and text with your own number. Android links over Wi-Fi with the free app [KDE Connect](https://kdeconnect.kde.org); iPhone and Android can link over Bluetooth.
 
 In VirtualBox, Nesu needs **Devices > Audio > Audio Input**, and a phone needs **Devices > Network > Network Settings > Attached to: Bridged Adapter**.
+
+## Moving in, and keeping your files safe
+
+**Nexos Transfer** moves your files from one computer to another on a USB stick or a hard drive. On a Windows PC, run [Nexos.Transfer.exe](https://github.com/andpersan/nexos/releases/latest/download/Nexos.Transfer.exe): it packs your files for Nexos, and it can also open a drive that was packed on Nexos and get back just the files you tick. Nexos asks about it when you set it up, and it's in the launcher later.
+
+**Backups** saves every version of your files to another drive (with [restic](https://restic.net)). **Nearby** sends files to phones and computers on the same network, together with the free app [LocalSend](https://localsend.org). **Phone Screen** shows an Android phone in a window (with [scrcpy](https://github.com/Genymobile/scrcpy)). **Passwords** keeps your passwords in one encrypted file on this computer. There's no way in without the main password, so don't forget it.
 
 ## Updates
 
@@ -43,6 +49,7 @@ GitHub then builds the disc, puts it under Releases, and sends the update to eve
 | `assets/` | Programs that draw the icons, wallpapers and boot animation, and make the sounds |
 | `overlay/` | Files that go into the system as they are, sent with every update |
 | `sys/` | Settings that only go onto a new disc |
+| `windows/` | Nexos Transfer for Windows (C#) |
 | `packages/` | Which Debian packages are included |
 | `scripts/` | The build |
 

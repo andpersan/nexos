@@ -3,14 +3,14 @@
 T=6; if [ "$1" = prepare ]; then P=1; T=120; else P=; pgrep -u "$(id -u)" -x swaylock >/dev/null && exit 0; fi
 C="$HOME/.config/nexos/settings.json"; D=$(jq -r '.dark' "$C" 2>/dev/null); A=$(jq -r '.accent' "$C" 2>/dev/null | tr -d '#'); W=$(jq -r '.wallpaper' "$C" 2>/dev/null)
 [ "$D" = true ] && W=$(jq -r 'if .wallpaperAuto then .wallpaperDark else .wallpaper end' "$C")
-B=$W; [ -f "$B" ] || B="/usr/share/backgrounds/nexos/Flow Dark.jpg"; case "$W" in \#*) ;; *) W=$B;; esac; : "${A:=2F7DF6}"   # a wallpaper can also be a plain color
+B=$W; [ -f "$B" ] || B="/usr/share/backgrounds/nexos/Flow Dark.jpg"; H=; case "$W" in \#*) ;; living:*) H=$(date +%H);; *) W=$B;; esac; : "${A:=2F7DF6}"   # a wallpaper can also be a plain color
 # One picture per screen, with your name and a hint on it. They're kept, so this only takes time once per wallpaper.
 K="$HOME/.cache/nexos"; mkdir -p "$K"; set --
 for o in $(wlr-randr --json 2>/dev/null | jq -r '.[] | select(.enabled) | . as $o | (.modes[] | select(.current)) | [$o.name, (if ($o.transform | test("90|270")) then "\(.height)|\(.width)" else "\(.width)|\(.height)" end), ($o.scale // 1)] | join("|")'); do
   IFS='|' read -r N X Y S <<Q
 $o
 Q
-  I="$K/lock-$(printf '%s' "$W|$X|$Y|$S|$(stat -c %Y "$B")" | md5sum | cut -c1-12).jpg"
+  I="$K/lock-$(printf '%s' "$W$H|$X|$Y|$S|$(stat -c %Y "$B")" | md5sum | cut -c1-12).jpg"
   [ -s "$I" ] || { find "$K" -name "lock-*.jpg" -mtime +30 -delete; timeout $T nexos lockimage "$W" "$I" "$X" "$Y" "$S"; }
   [ -s "$I" ] && set -- "$@" --image "$N:$I"
 done

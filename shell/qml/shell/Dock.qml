@@ -43,7 +43,8 @@ Window {
         const extra = []
         for (const x of (Windows ? Windows.list : [])) { const id = Apps.idForWindow(x.appId) || "win:" + x.appId; if (!seen[id]) { seen[id] = 1; extra.push(["app", id]) } }
         if (extra.length) want.push(["sep", "sep1"], ...extra)
-        if (Config.dockTrash !== false) want.push(["sep", "sep2"], ["trash", "trash"])
+        const tail = (Config.dockFolders || []).filter(f => Sys.exists(shell.dirPath(f.p))).map(f => ["dir", "dir:" + f.p]); if (Config.dockTrash !== false) tail.push(["trash", "trash"])
+        if (tail.length) want.push(["sep", "sep2"], ...tail)
         for (let i = dm.count - 1; i >= 0; i--) if (!want.some(x => x[1] === dm.get(i).key)) dm.remove(i)
         for (let i = 0; i < want.length; i++) {
             let j = -1; for (let k = i; k < dm.count; k++) if (dm.get(k).key === want[i][1]) { j = k; break }
@@ -61,7 +62,7 @@ Window {
         for (let i = 0; i < dm.count; i++) if (dm.get(i).kind === "app") for (const t of w.shell.windowsOf(dm.get(i).key)) { const a = x0 + w.centers[i] - w.size / 2, c = w.side === "left" ? m : w.across - w.size - m; t.setIconRect(w, w.vert ? c : a, w.vert ? a : c, w.size, w.size) } } }
     Connections { target: Windows; function onListChanged() { w.sync() } }
     Connections { target: Apps; function onChanged() { w.sync() } }
-    Connections { target: Config; function onChanged(k) { if (k === "dockApps" || k === "dockTrash") w.sync() } }
+    Connections { target: Config; function onChanged(k) { if (k === "dockApps" || k === "dockTrash" || k === "dockFolders") w.sync() } }
     Component.onCompleted: { sync(); region() }
 
     // ---- pointer
@@ -100,8 +101,8 @@ Window {
                 readonly property var app: { Apps.list; return Apps.get(key) }
                 readonly property var wins: { Windows ? Windows.list : 0; return w.shell.windowsOf(key) }
                 readonly property bool sep: kind === "sep"
-                readonly property string label: kind === "trash" ? "Trash" : app.name || (wins.length ? wins[0].title : key)
-                readonly property string icon: kind === "trash" ? (w.trashFull ? "nexos-trash-full" : "nexos-trash") : app.icon || (wins.length ? wins[0].appId : "")
+                readonly property string label: kind === "trash" ? "Trash" : kind === "dir" ? w.shell.dirName(key.slice(4)) : app.name || (wins.length ? wins[0].title : key)
+                readonly property string icon: kind === "trash" ? (w.trashFull ? "nexos-trash-full" : "nexos-trash") : kind === "dir" ? w.shell.dirIcon(key.slice(4)) : app.icon || (wins.length ? wins[0].appId : "")
                 readonly property real dist: Math.abs(w.mp - ((w.length - w.restTotal) / 2 + (w.centers[index] || 0)))
                 readonly property real f: 1 + (w.zoom - 1) * w.mag * (Math.cos(Math.PI * Math.min(1, dist / (w.cell * 2.6))) + 1) / 2
                 property real born: 0
@@ -140,6 +141,18 @@ Window {
             }
         }
     }
+    DropArea { // things dragged out of Files: onto an app opens them with it, onto the Trash throws them away, a folder anywhere else stays in the dock
+        id: da; anchors.fill: parent; keys: ["text/uri-list"]
+        function files(d) { return d.urls.map(u => decodeURIComponent(String(u))).filter(u => u.startsWith("file:///")).map(u => u.slice(7).replace(/(.)\/+$/, "$1")) }
+        function on(d) { w.mp = ma.al(d); if (w.slide < .5) w.mag = 1; else w.peek = true; w.hover = ma.pick(ma.al(d)) }
+        function done() { w.hover = -1; w.mag = 0; w.peek = false }
+        onEntered: d => { w.peek = true; on(d) } onPositionChanged: d => on(d); onExited: done()
+        onDropped: d => { const l = files(d), i = ma.pick(ma.al(d)), it = i >= 0 ? rep.itemAt(i) : null; done(); if (!l.length) return; d.accept(Qt.CopyAction)
+            if (it && it.kind === "trash") { Sys.run(["gio", "trash", "--"].concat(l), c => { if (Config.uiSounds) Sys.sound(c ? "notify" : "trash") }); return }
+            const dirs = l.filter(f => Sys.exists(f + "/."))
+            if (it && it.kind === "app" && !it.key.startsWith("win:") && it.key !== "nexos-launcher" && !dirs.length) { w.shell.start(it.key, l); return }
+            const have = Config.dockFolders || [], add = dirs.map(f => f === Sys.home ? "." : f.startsWith(Sys.home + "/") ? f.slice(Sys.home.length + 1) : f).filter(p => !have.some(x => x.p === p)); if (add.length) Config.set("dockFolders", have.concat(add.map(p => ({ p: p, v: "auto" }))))
+        } }
     QtObject { id: drag; property string key: ""; property bool out: false; property real sx: 0; property real sy: 0 }
     MouseArea {
         id: ma; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
@@ -165,6 +178,7 @@ Window {
             if (e.button === Qt.RightButton) { w.shell.toggle("dock", w.vert ? mid.y : mid.x, { key: it.key, kind: it.kind }); return }
             w.shell.popup = ""
             if (it.kind === "trash") { Sys.spawn(["thunar", "trash:///"]); return }
+            if (it.kind === "dir") { w.shell.stack(it.key.slice(4), w.vert ? mid.y : mid.x); return }
             if (it.key === "nexos-launcher") { w.shell.command("launcher"); return }
             w.shell.launcher = false; w.shell.search = false
             const ws = it.wins

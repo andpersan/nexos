@@ -1,0 +1,346 @@
+#!/usr/bin/python3 -I
+"""Moves files and settings between computers with a USB stick or hard drive.
+  nexos-transfer drives                         drives that can be used, and what's already on them
+  nexos-transfer scan                           what this computer has to bring, with sizes
+  nexos-transfer pack <drive> <name> <parts>    puts the chosen parts on the drive
+  nexos-transfer look <folder>                  what's in a transfer
+  nexos-transfer bring <folder> <parts>         takes parts of it onto this computer
+  nexos-transfer eject <device>
+Everything on the drive is ordinary folders. Answers are lines of JSON."""
+import ctypes, html, json, os, re, shutil, signal, socket, sqlite3, stat, subprocess, sys, time
+HOME = os.path.expanduser("~"); TOP = "Nexos Transfer"; KIT = "/usr/share/nexos/transfer"; SHARE = HOME + "/.local/share/nexos"
+def say(**o): print(json.dumps(o, ensure_ascii=False), flush=True)
+def out(*c, t=30):
+    try: return subprocess.run(c, capture_output=True, text=True, timeout=t).stdout.strip()
+    except Exception: return ""
+def xdg(k, d): p = out("xdg-user-dir", k); return p if p and p.rstrip("/") != HOME else HOME + "/" + d
+FOLDERS = [("desktop", "Desktop", "DESKTOP"), ("documents", "Documents", "DOCUMENTS"), ("downloads", "Downloads", "DOWNLOAD"), ("music", "Music", "MUSIC"), ("pictures", "Pictures", "PICTURES"), ("videos", "Videos", "VIDEOS")]
+def places(): return {i: xdg(k, n) for i, n, k in FOLDERS}
+
+# ---------------------------------------------------------------- drives
+def drives():
+    try: tree = json.loads(out("lsblk", "-J", "-b", "-o", "PATH,LABEL,SIZE,FSTYPE,MOUNTPOINTS,RM,HOTPLUG,TYPE,TRAN,MODEL,RO,PARTTYPENAME"))["blockdevices"]
+    except Exception: tree = []
+    found = []
+    def walk(d, up):
+        tran = d.get("tran") or up.get("tran"); plug = d.get("hotplug") or d.get("rm") or up.get("plug") or tran == "usb"; d["plug"] = plug; d["tran"] = tran; d["model"] = d.get("model") or up.get("model")
+        for k in d.get("children") or []: walk(k, d)
+        fs = d.get("fstype") or ""; mp = [m for m in d.get("mountpoints") or [] if m]
+        if fs not in ("vfat", "exfat", "ntfs", "ext4", "ext3", "ext2", "btrfs", "xfs", "f2fs") or d.get("ro") or "EFI" in (d.get("parttypename") or "") or (d.get("size") or 0) < 60e6: return
+        if any(m == "/" or m.startswith(("/boot", "/run/live", "/var", "/usr", "/home", "[")) for m in mp): return
+        found.append(dict(dev=d["path"], fs=fs, size=d["size"], plug=bool(plug), name=(d.get("label") or (d.get("model") or "").strip() or "Drive"), path=mp[0] if mp else ""))
+    for d in tree: walk(d, {})
+    for l in open("/proc/mounts"):   # folders shared by a virtual machine's host
+        p = l.split()
+        if p[2] in ("vboxsf", "virtiofs", "9p"): m = p[1].replace("\\040", " "); found.append(dict(dev="", fs=p[2], size=0, plug=True, name=os.path.basename(m), path=m, shared=True))
+    for d in found:
+        if not d["path"] and d["plug"]: d["path"] = mount(d["dev"], "--no-user-interaction")
+        d["ready"] = bool(d["path"]) and os.access(d["path"], os.W_OK)
+        if d["path"]:
+            try: s = os.statvfs(d["path"]); d["free"] = s.f_bavail * s.f_frsize; d["size"] = d["size"] or s.f_blocks * s.f_frsize
+            except OSError: d["free"] = 0
+            d["made"] = transfers(d["path"])
+    say(drives=found)
+def mount(dev, *how):
+    m = re.search(r" at (/.+?)\.?$", out("udisksctl", "mount", "-b", dev, *how)); return m.group(1) if m else ""
+def transfers(root):
+    l = []
+    for top in (root + "/" + TOP, root):
+        try: names = sorted(os.listdir(top), reverse=True)
+        except OSError: continue
+        for n in names:
+            m = manifest(top + "/" + n)
+            if m: l.append(dict(folder=top + "/" + n, name=m.get("name", n), made=m.get("made", ""), kind=m.get("kind", ""), whole=m.get("whole", False), bytes=sum(p.get("bytes", 0) for p in m.get("parts", []))))
+    return l
+def manifest(folder):
+    try: m = json.load(open(folder + "/transfer.json", encoding="utf-8-sig")); return m if m.get("format") == 1 else None
+    except (OSError, ValueError): return None
+
+# ---------------------------------------------------------------- what there is
+def firefox():
+    base = HOME + "/.mozilla/firefox"
+    try: t = open(base + "/profiles.ini").read()
+    except OSError: return ""
+    m = re.search(r"^\[Install[^\]]*\][^\[]*?^Default=(.+)$", t, re.M) ; p = m.group(1) if m else ""
+    if not p:
+        for b in t.split("["):
+            if re.search(r"^Default=1", b, re.M) and (q := re.search(r"^Path=(.+)$", b, re.M)): p = q.group(1)
+    if not p and (q := re.search(r"^Path=(.+)$", t, re.M)): p = q.group(1)
+    p = p if p.startswith("/") else base + "/" + p; return p if os.path.isdir(p) else ""
+DATA = ["calendar.json", "reminders.json", "notes.json", "nesu.json", "calendars", "passwords.vault"]
+def parts():
+    at = places(); r = [(i, n, "files", [(at[i], "Files/" + n)]) for i, n, _ in FOLDERS if os.path.isdir(at[i])]
+    used = {os.path.realpath(p) for p in at.values()}; rest = []
+    for e in sorted(os.scandir(HOME), key=lambda e: e.name.lower()):
+        if not e.name.startswith(".") and not e.is_symlink() and os.path.realpath(e.path) not in used and not (e.is_dir() and e.name in ("Applications", "Android", "snap")): rest.append((e.path, "Files/Other/" + e.name))
+    if rest: r.append(("other", "Everything else in your home folder", "files", rest))
+    if os.path.exists(HOME + "/.config/nexos/settings.json"): r.append(("settings", "Look and settings", "nexos", [(HOME + "/.config/nexos/settings.json", "Nexos/settings.json")]))
+    d = [(SHARE + "/" + n, "Nexos/data/" + n) for n in DATA if os.path.exists(SHARE + "/" + n)]
+    if d: r.append(("data", "Calendar, reminders and passwords", "nexos", d))
+    f = firefox()
+    if f and os.path.exists(f + "/places.sqlite"): r.append(("firefox", "Firefox bookmarks and history", "firefox", [(f + "/places.sqlite", ""), (f + "/favicons.sqlite", "")]))
+    if f and os.path.exists(f + "/logins.json"): r.append(("logins", "Passwords saved in Firefox", "firefox", [(f + "/logins.json", ""), (f + "/key4.db", "")]))
+    a = [l.split("\t") for l in out("flatpak", "list", "--app", "--columns=application,name").splitlines() if "\t" in l]
+    if a: r.append(("apps", "The apps you got from the Store", "apps", a))
+    return r
+def walk(p):
+    """yields (path, stat) of every ordinary file below p, never following links"""
+    try: s = os.lstat(p)
+    except OSError: return
+    if stat.S_ISREG(s.st_mode): yield p, s
+    elif stat.S_ISDIR(s.st_mode):
+        try: names = sorted(os.listdir(p))
+        except OSError: SKIPPED.append(p); return
+        for n in names: yield from walk(p + "/" + n)
+SKIPPED = []
+def scan():
+    for i, name, kind, l in parts():
+        if kind == "apps": say(id=i, name=name, kind=kind, files=len(l), bytes=0, list=[x[1] for x in l]); continue
+        n = b = 0
+        for src, _ in l:
+            for _, s in walk(src): n += 1; b += s.st_size
+        say(id=i, name=name, kind=kind, files=n, bytes=b)
+    say(end=True, host=socket.gethostname())
+
+# ---------------------------------------------------------------- copying
+class Meter:
+    def __init__(s, total): s.total, s.done, s.n, s.at = total, 0, 0, 0
+    def tell(s, f="", force=False):
+        t = time.monotonic()
+        if force or t - s.at > .12: s.at = t; say(p=s.done, of=s.total, n=s.n, f=os.path.basename(f))
+HALF = [None]; MINE = [None]
+def copy(src, dst, m, size):
+    HALF[0] = dst; since = 0
+    with open(src, "rb") as a, open(dst, "wb") as b:
+        while d := a.read(1 << 20):
+            b.write(d); m.done += len(d); since += len(d); m.tell(src)
+            if since >= 32 << 20: b.flush(); os.fdatasync(b.fileno()); since = 0   # what the bar says is really on the drive
+    HALF[0] = None; m.n += 1
+    try: s = os.stat(src); os.utime(dst, ns=(s.st_atime_ns, s.st_mtime_ns))
+    except OSError: pass
+def stopped(*_):
+    if HALF[0]:
+        try: os.remove(HALF[0])
+        except OSError: pass
+    if MINE[0]: shutil.rmtree(MINE[0], ignore_errors=True)   # a transfer that was never finished
+    say(stopped=True); os._exit(3)
+BAD = re.compile(r'[<>:"/\\|?*\x00-\x1f]'); RES = re.compile(r"^(con|prn|aux|nul|com\d|lpt\d)(\.|$)", re.I)
+def plain(n): # a name every system can store
+    k = BAD.sub("_", n).rstrip(". ") or "_"; return "_" + k if RES.match(k) else k
+def bookmarks(db, to): # as a page any browser can import
+    try:
+        c = sqlite3.connect(f"file:{db}?mode=ro&immutable=1", uri=True); kids = {}
+        for i, par, ty, ti, url in c.execute("select b.id,b.parent,b.type,b.title,p.url from moz_bookmarks b left join moz_places p on p.id=b.fk order by b.parent,b.position"): kids.setdefault(par, []).append((i, ty, ti or "", url))
+    except sqlite3.Error: return
+    o = ["<!DOCTYPE NETSCAPE-Bookmark-file-1>", '<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">', "<TITLE>Bookmarks</TITLE>", "<H1>Bookmarks</H1>", "<DL><p>"]; names = {"menu": "Bookmarks Menu", "toolbar": "Bookmarks Toolbar", "unfiled": "Other Bookmarks", "mobile": "Mobile Bookmarks"}
+    def go(par, depth):
+        for i, ty, ti, url in kids.get(par, []):
+            if ty == 2 and ti != "tags" and kids.get(i) and depth < 20: o.append(f"<DT><H3>{html.escape(names.get(ti, ti))}</H3><DL><p>"); go(i, depth + 1); o.append("</DL><p>")
+            elif ty == 1 and url and not url.startswith("place:"): o.append(f'<DT><A HREF="{html.escape(url)}">{html.escape(ti or url)}</A>')
+    go(1, 0); o.append("</DL><p>"); open(to, "w", encoding="utf-8").write("\n".join(o))
+def snapshot(src, dst): # a database that may be in use
+    a = sqlite3.connect(f"file:{src}?mode=ro", uri=True, timeout=10); b = sqlite3.connect(dst); a.backup(b); b.close(); a.close()
+def pack(root, name, want):
+    signal.signal(signal.SIGTERM, stopped); signal.signal(signal.SIGINT, stopped)
+    want = want.split(","); todo = []; info = {}
+    for i, nm, kind, l in parts():
+        if i not in want: continue
+        fs = []
+        if kind in ("files", "nexos"):
+            for src, rel in l: fs += [(p, rel + p[len(src):], s.st_size) for p, s in walk(src)]
+        elif kind == "firefox": fs = [(p, "Firefox/" + os.path.basename(p), os.path.getsize(p)) for p, _ in l if os.path.exists(p)]
+        info[i] = dict(id=i, name=nm, kind=kind, path="", files=len(fs) if kind != "apps" else len(l), bytes=sum(x[2] for x in fs)); todo.append((i, kind, l, fs))
+    total = sum(p["bytes"] for p in info.values()); s = os.statvfs(root); free = s.f_bavail * s.f_frsize
+    if total + 30e6 > free: say(error="space", need=total + 30e6, free=free); return 1
+    fat = out("stat", "-f", "-c", "%T", root) in ("msdos", "vfat"); top = root + "/" + TOP; base = plain(f"{name} {time.strftime('%Y-%m-%d')}"); folder = top + "/" + base; k = 2
+    while os.path.exists(folder): folder = f"{top}/{base} ({k})"; k += 1
+    try: os.makedirs(folder); MINE[0] = folder
+    except OSError as e: say(error="write", why=e.strerror); return 1
+    m = Meter(total); m.tell(force=True); names = {}; big = []; made = {}; head = dict(format=1, kind="nexos", name=name, computer=socket.gethostname(), made=time.strftime("%Y-%m-%dT%H:%M:%S"), version=ver(), whole=False, parts=list(info.values()))
+    def note(): json.dump(head, open(folder + "/transfer.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    def place(rel): # the path on the drive, with names that work everywhere and don't clash
+        done = ""; orig = ""
+        for c in rel.split("/"):
+            orig = orig + "/" + c if orig else c; have = made.setdefault(done, {}); key = orig
+            if key not in have:
+                n = plain(c); low = {v.lower() for v in have.values()}; x = n; q = 2
+                while x.lower() in low: b, e = os.path.splitext(n); x = f"{b} ({q}){e}"; q += 1
+                have[key] = x
+            done = done + "/" + have[key] if done else have[key]
+        if done != rel: names[done] = rel
+        return done
+    note()
+    for i, kind, l, fs in todo:
+        say(part=i, name=info[i]["name"])
+        if kind == "apps": json.dump([dict(id=a, name=n) for a, n in l], open(folder + "/Apps.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1); continue
+        for src, rel, size in fs:
+            if fat and size >= 0xFFFFFFFF: big.append(src); m.done += size; continue
+            to = folder + "/" + place(rel); os.makedirs(os.path.dirname(to), exist_ok=True)
+            try:
+                if kind == "firefox" and src.endswith((".sqlite", ".db")):
+                    snapshot(src, to); m.done += size; m.n += 1; m.tell(src)
+                    if src.endswith("places.sqlite"): bookmarks(to, folder + "/Firefox/Bookmarks.html")
+                else: copy(src, to, m, size)
+            except (OSError, sqlite3.Error) as e:
+                if isinstance(e, OSError) and e.errno in (28, 5, 30): say(error="space" if e.errno == 28 else "write", why=e.strerror); return 1
+                SKIPPED.append(src)
+                try: os.remove(to)
+                except OSError: pass
+        if i == "settings": paper(folder)
+        if i == "data": readable(folder)
+    head["whole"] = True; head["skipped"] = [p.replace(HOME, "~") for p in SKIPPED[:200]]; head["big"] = [p.replace(HOME, "~") for p in big]; note()
+    MINE[0] = None
+    if names: json.dump(names, open(folder + "/names.json", "w", encoding="utf-8"), ensure_ascii=False)
+    for f in os.listdir(KIT) if os.path.isdir(KIT) else []:
+        try: shutil.copyfile(KIT + "/" + f, top + "/" + f)
+        except OSError: pass
+    say(flush=True); fd = os.open(folder, os.O_RDONLY); ctypes.CDLL(None).syncfs(fd); os.close(fd)
+    m.tell(force=True); say(done=True, folder=folder, files=m.n, bytes=m.done, skipped=len(SKIPPED), big=head["big"]); return 0
+def ver():
+    m = re.search(r'^VERSION_ID="?([\d.]+)', open("/etc/os-release").read(), re.M); return m.group(1) if m else ""
+def paper(folder): # your own wallpapers go along
+    try: s = json.load(open(folder + "/Nexos/settings.json"))
+    except (OSError, ValueError): return
+    for k in ("wallpaper", "wallpaperDark"):
+        p = s.get(k, "")
+        if p.startswith(HOME) and os.path.isfile(p): os.makedirs(folder + "/Nexos/wallpapers", exist_ok=True); shutil.copyfile(p, folder + "/Nexos/wallpapers/" + plain(os.path.basename(p)))
+
+def readable(folder): # the calendar and the reminders in a form other systems understand
+    def load(n):
+        try: return json.load(open(folder + "/Nexos/data/" + n))
+        except (OSError, ValueError): return {}
+    ev = load("calendar.json").get("events", []); esc = lambda t: re.sub(r"([,;\\\\])", r"\\\1", str(t)).replace("\n", "\\n"); D = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"]; z = lambda ms: time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(ms / 1000))
+    if ev:
+        l = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Nexos//Transfer//EN"]
+        for e in ev:
+            try:
+                x = ["BEGIN:VEVENT", "UID:" + str(e["id"]) + "@nexos", "DTSTAMP:" + z(time.time() * 1000), "SUMMARY:" + esc(e.get("title", ""))]
+                if e.get("all"): t = time.mktime(time.strptime(e["day"], "%Y-%m-%d")); x += ["DTSTART;VALUE=DATE:" + e["day"].replace("-", ""), "DTEND;VALUE=DATE:" + time.strftime("%Y%m%d", time.localtime(t + 86400 * e.get("len", 1) + 7200))]
+                else: x += ["DTSTART:" + z(e["s"]), "DTEND:" + z(e["e"])]
+                q = e.get("rep")
+                if isinstance(q, dict) and q.get("f") in "dwmy": x.append("RRULE:FREQ=" + {"d": "DAILY", "w": "WEEKLY", "m": "MONTHLY", "y": "YEARLY"}[q["f"]] + (f";INTERVAL={q['n']}" if q.get("n", 1) > 1 else "") + (";BYDAY=" + ",".join(D[k] for k in q["days"]) if q.get("days") else "") + (f";BYDAY={q['nth']['n']}{D[q['nth']['d']]}" if q.get("nth") else "") + (f";COUNT={q['count']}" if q.get("count") else ";UNTIL=" + z(q["until"]) if q.get("until") else ""))
+                if e.get("place"): x.append("LOCATION:" + esc(e["place"]))
+                if e.get("note"): x.append("DESCRIPTION:" + esc(e["note"]))
+                l += x + ["END:VEVENT"]
+            except (KeyError, ValueError, TypeError): pass
+        open(folder + "/Nexos/Calendar.ics", "w", encoding="utf-8", newline="").write("\r\n".join(l + ["END:VCALENDAR", ""]))
+    m = load("reminders.json"); o = []
+    for L in m.get("lists", []):
+        k = [i for i in m.get("items", []) if i.get("list") == L.get("id") and not i.get("done")]
+        if k: o += [L.get("name", "")] + ["  - " + i.get("text", "") + (time.strftime("  (%Y-%m-%d %H:%M)", time.localtime(i["at"] / 1000)) if i.get("at") else "") for i in k] + [""]
+    if o: open(folder + "/Nexos/Reminders.txt", "w", encoding="utf-8", newline="").write("\r\n".join(o))
+
+def look(folder):
+    m = manifest(folder)
+    if not m: say(error="none"); return 1
+    say(**m); return 0
+
+# ---------------------------------------------------------------- bringing it over
+def free_name(p):
+    b, e = os.path.splitext(p); i = 2
+    while os.path.lexists(f"{b} ({i}){e}"): i += 1
+    return f"{b} ({i}){e}"
+def bring(folder, want):
+    signal.signal(signal.SIGTERM, stopped); signal.signal(signal.SIGINT, stopped)
+    m = manifest(folder)
+    if not m: say(error="none"); return 1
+    want = want.split(","); at = places(); names = {}; notes = []
+    try: names = json.load(open(folder + "/names.json", encoding="utf-8-sig"))
+    except (OSError, ValueError): pass
+    todo = []
+    for i, n, _ in FOLDERS:
+        if i in want: todo.append((folder + "/Files/" + n, at[i], "Files/" + n))
+    if "other" in want: todo.append((folder + "/Files/Other", HOME, "Files/Other"))
+    files = [(p, dst, rel + p[len(src):], src, rel, s.st_size) for src, dst, rel in todo for p, s in walk(src)]
+    extra = sum(s.st_size for d in ("/Nexos", "/Firefox") for _, s in walk(folder + d)); total = sum(f[5] for f in files); s = os.statvfs(HOME); free = s.f_bavail * s.f_frsize
+    if total + extra + 200e6 > free: say(error="space", need=total + 200e6, free=free); return 1
+    k = Meter(total); k.tell(force=True); same = renamed = 0
+    for p, dst, rel, src, top, size in files:
+        orig = names.get(rel, rel); to = dst + orig[len(top):]
+        try:
+            os.makedirs(os.path.dirname(to), exist_ok=True)
+            if os.path.lexists(to):
+                b, e = os.path.splitext(to); j = 1; at_ = os.stat(p).st_mtime; twin = False
+                while os.path.lexists(to) and not twin: # the same file from an earlier time doesn't come twice
+                    t = os.stat(to) if os.path.exists(to) else None; twin = bool(t) and t.st_size == size and abs(t.st_mtime - at_) < 2.1
+                    if not twin: j += 1; to = f"{b} ({j}){e}"
+                if twin: same += 1; k.done += size; k.tell(p); continue
+                renamed += 1
+            copy(p, to, k, size)
+        except OSError as e:
+            if e.errno == 28: say(error="space", need=total, free=0); return 1
+            SKIPPED.append(p)
+    if "settings" in want: settings(folder)
+    if "data" in want: data(folder)
+    if "wallpaper" in want:
+        for p, _ in walk(folder + "/Windows/Wallpaper"): d = at["pictures"] + "/Wallpapers"; os.makedirs(d, exist_ok=True); shutil.copyfile(p, d + "/" + os.path.basename(p)); change({"wallpaper": d + "/" + os.path.basename(p), "wallpaperDark": d + "/" + os.path.basename(p)})
+    if "firefox" in want or "logins" in want: notes += ff(folder, "firefox" in want, "logins" in want)
+    if "bookmarks" in want:
+        for p, _ in walk(folder + "/Windows/Bookmarks"): os.makedirs(at["documents"], exist_ok=True); shutil.copyfile(p, at["documents"] + "/" + os.path.basename(p)); notes.append("bookmarks")
+    if "apps" in want:
+        try: l = json.load(open(folder + "/Apps.json", encoding="utf-8-sig"))
+        except (OSError, ValueError): l = []
+        have = out("flatpak", "list", "--app", "--columns=application").split(); lost = []
+        for j, a in enumerate(l):
+            if a["id"] in have: continue
+            say(app=a["name"], i=j + 1, all=len(l))
+            if subprocess.run(["flatpak", "install", "-y", "--noninteractive", "flathub", a["id"]], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode: lost.append(a["name"])
+        if lost: notes.append("apps:" + ", ".join(lost))
+    k.tell(force=True); say(done=True, files=k.n, bytes=k.done, same=same, renamed=renamed, skipped=len(SKIPPED), notes=notes); return 0
+def change(o):
+    p = HOME + "/.config/nexos/settings.json"; s = {}
+    try: s = json.load(open(p))
+    except (OSError, ValueError): pass
+    s.update(o); os.makedirs(os.path.dirname(p), exist_ok=True); json.dump(s, open(p + ".new", "w"), ensure_ascii=False); os.replace(p + ".new", p)
+def settings(folder):
+    try: s = json.load(open(folder + "/Nexos/settings.json", encoding="utf-8-sig"))
+    except (OSError, ValueError): return
+    for k in ("welcomeDone", "phone", "scale", "nesuMet"): s.pop(k, None)     # these belong to a computer, not to you
+    for k in ("wallpaper", "wallpaperDark"):
+        p = folder + "/Nexos/wallpapers/" + plain(os.path.basename(s.get(k, "") or "x"))
+        if os.path.isfile(p): d = HOME + "/Pictures/Wallpapers"; os.makedirs(d, exist_ok=True); shutil.copyfile(p, d + "/" + os.path.basename(p)); s[k] = d + "/" + os.path.basename(p)
+        elif s.get(k, "").startswith("/") and not os.path.exists(s[k]): s.pop(k)
+    change(s)
+def data(folder):
+    src = folder + "/Nexos/data"; os.makedirs(SHARE, exist_ok=True)
+    def load(p):
+        try: return json.load(open(p, encoding="utf-8-sig"))
+        except (OSError, ValueError): return None
+    def join(a, b, *keys): # what's only on the other computer is added
+        for k in keys: have = {x["id"] for x in a.get(k, [])}; a[k] = a.get(k, []) + [x for x in b.get(k, []) if x["id"] not in have]
+        return a
+    for n, keys in (("calendar.json", ("cals", "events")), ("reminders.json", ("lists", "items"))):
+        b = load(src + "/" + n); a = load(SHARE + "/" + n)
+        if b: json.dump(join(a, b, *keys) if a else b, open(SHARE + "/." + n, "w"), ensure_ascii=False); os.replace(SHARE + "/." + n, SHARE + "/" + n)
+    b = load(src + "/nesu.json"); a = load(SHARE + "/nesu.json")
+    if b and not a: shutil.copyfile(src + "/nesu.json", SHARE + "/nesu.json")
+    for p, _ in walk(src + "/calendars"): os.makedirs(SHARE + "/calendars", exist_ok=True); shutil.copyfile(p, SHARE + "/calendars/" + os.path.basename(p))
+    v = src + "/passwords.vault"
+    if os.path.exists(v): t = SHARE + "/passwords.vault"; t = t if not os.path.exists(t) or open(t, "rb").read() == open(v, "rb").read() else free_name(t); shutil.copyfile(v, t); os.chmod(t, 0o600)
+def ff(folder, pages, logins):
+    if out("pgrep", "-u", str(os.getuid()), "-x", "firefox(-esr|-bin)?"): return ["firefox-open"]
+    base = HOME + "/.mozilla/firefox"; p = firefox()
+    if not p: # Firefox was never opened here: make the folder it will use
+        p = base + "/nexos.default-esr"; os.makedirs(p, mode=0o700, exist_ok=True); open(base + "/profiles.ini", "w").write("[Profile0]\nName=default-esr\nIsRelative=1\nPath=nexos.default-esr\nDefault=1\n\n[General]\nStartWithLastProfile=1\nVersion=2\n")
+    for f, on in (("places.sqlite", pages), ("favicons.sqlite", pages), ("logins.json", logins), ("key4.db", logins)):
+        s = folder + "/Firefox/" + f
+        if not on or not os.path.exists(s): continue
+        for x in (f, f + "-wal", f + "-shm"):
+            if os.path.exists(p + "/" + x): os.replace(p + "/" + x, p + "/" + x + ".before-transfer")
+        shutil.copyfile(s, p + "/" + f); os.chmod(p + "/" + f, 0o600)
+    return []
+def eject(dev):
+    ok = subprocess.run(["udisksctl", "unmount", "-b", dev], capture_output=True).returncode == 0
+    if ok: subprocess.run(["udisksctl", "power-off", "-b", dev], capture_output=True)
+    say(ok=ok)
+c = sys.argv[1:]
+try:
+    if c[:1] == ["drives"]: drives()
+    elif c[:1] == ["mount"] and len(c) == 2: say(path=mount(c[1]))
+    elif c[:1] == ["scan"]: scan()
+    elif c[:1] == ["pack"] and len(c) == 4: sys.exit(pack(*c[1:]))
+    elif c[:1] == ["look"] and len(c) == 2: sys.exit(look(c[1]))
+    elif c[:1] == ["bring"] and len(c) == 3: sys.exit(bring(*c[1:]))
+    elif c[:1] == ["eject"] and len(c) == 2: eject(c[1])
+    else: print(__doc__); sys.exit(2)
+except BrokenPipeError: pass

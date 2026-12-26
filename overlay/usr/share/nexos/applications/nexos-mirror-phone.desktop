@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Your phone
+Exec=nexos mirror
+Icon=nexos-mirror
+NoDisplay=true
+StartupWMClass=org.nexos.mirror-phone

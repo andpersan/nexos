@@ -91,6 +91,21 @@ public:
         say({{"e", "ready"}});
         return true;
     }
+    // Writes down what is said in a sound file, piece by piece
+    int transcribe(const QString &file)
+    {
+        const QString d = Voice::dir(); if (!E.load(d)) { say({{"e", "error"}}); return 1; }
+        const auto path = [&](const char *f) { m_keep.push_back((d + "/" + f).toLocal8Bit()); return m_keep.back().constData(); };
+        SherpaOnnxOfflineRecognizerConfig r{}; r.feat_config.sample_rate = RATE; r.feat_config.feature_dim = 80; r.decoding_method = "greedy_search"; r.max_active_paths = 4; r.model_config.nemo_ctc.model = path("ears/model.int8.onnx"); r.model_config.tokens = path("ears/tokens.txt"); r.model_config.num_threads = qBound(1, int(sysconf(_SC_NPROCESSORS_ONLN)) - 1, 4); r.model_config.provider = "cpu";
+        m_rec = E.CreateOfflineRecognizer(&r); if (!m_rec) { say({{"e", "error"}}); return 1; }
+        QProcess p; p.setStandardErrorFile(QProcess::nullDevice()); p.start("ffmpeg", {"-v", "error", "-i", file, "-f", "s16le", "-ar", "16000", "-ac", "1", "-"}); p.waitForFinished(-1); const QByteArray b = p.readAllStandardOutput();
+        const auto *x = reinterpret_cast<const qint16 *>(b.constData()); const size_t n = b.size() / 2; size_t at = 0;
+        while (at < n) { // cut where it's quietest, between 10 and 22 seconds
+            size_t end = std::min(n, at + size_t(RATE) * 22); if (end < n) { double best = 1e18; for (size_t i = at + size_t(RATE) * 10; i + 1600 <= at + size_t(RATE) * 22; i += 800) { double s = 0; for (int k = 0; k < 1600; k++) s += std::abs(x[i + k]); if (s < best) { best = s; end = i + 800; } } }
+            std::vector<float> f(end - at); for (size_t i = 0; i < f.size(); i++) f[i] = x[at + i] / 32768.f; f.resize(f.size() + RATE / 2, 0.f);
+            say({{"e", "text"}, {"t", decode(f, f.size()).trimmed()}, {"at", double(at) / RATE}, {"done", double(end) / n}}); at = end; }
+        say({{"e", "end"}}); return 0;
+    }
     void command(const QString &c)
     {
         const QString k = c.section(' ', 0, 0), a = c.section(' ', 1);
@@ -246,6 +261,7 @@ int runVoice(int argc, char **argv)
 {
     QCoreApplication g(argc, argv);
     if (nice(5) == -1) {} // never in the way of what you're doing
+    if (argc > 3 && !qstrcmp(argv[2], "read")) { Ears e({}, &g); return e.transcribe(QString::fromLocal8Bit(argv[3])); }
     Ears ears(QJsonDocument::fromJson(argc > 2 ? QByteArray(argv[2]) : QByteArray("{}")).object(), &g);
     if (!ears.begin()) return 1;
     QSocketNotifier in(0, QSocketNotifier::Read);

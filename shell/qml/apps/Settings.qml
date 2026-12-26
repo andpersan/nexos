@@ -8,7 +8,7 @@ AppWindow {
     width: 900; height: 640; minimumWidth: 720; minimumHeight: 460; title: "Settings"
     property string page: Args[0] || "look"
     readonly property var pages: [["network", "Network", "wifi", "#2F7DF6"], ["bluetooth", "Bluetooth", "bluetooth", "#2F7DF6"], [],
-        ["look", "Appearance", "palette", "#7A5CF5"], ["wallpaper", "Wallpaper", "image", "#12A98A"], ["dock", "Dock", "dock", "#3B4358"], ["bar", "Menu Bar", "control", "#3B4358"], ["frames", "Window Style", "window", "#2F7DF6"], ["widgets", "Widgets", "widget", "#EF9A1D"], ["motion", "Animations", "sparkle", "#E44C8A"], ["display", "Displays", "display", "#2F7DF6"], [],
+        ["look", "Appearance", "palette", "#7A5CF5"], ["wallpaper", "Wallpaper", "image", "#12A98A"], ["saver", "Screen Saver", "moon", "#5B3FC4"], ["dock", "Dock", "dock", "#3B4358"], ["bar", "Menu Bar", "control", "#3B4358"], ["frames", "Window Style", "window", "#2F7DF6"], ["widgets", "Widgets", "widget", "#EF9A1D"], ["motion", "Animations", "sparkle", "#E44C8A"], ["display", "Displays", "display", "#2F7DF6"], [],
         ["nesu", "Nesu", "nesu", "#7A5CF5"], ["phone", "Phone", "call", "#12A98A"], [],
         ["android", "Android Apps", "phone", "#22A565"], ["windows", "Windows Apps", "window", "#3D63E0"], [],
         ["sound", "Sound", "volume", "#EB4D4B"], ["keyboard", "Keyboard", "keyboard", "#667085"], ["mouse", "Mouse & Touchpad", "mouse", "#667085"], ["power", "Power & Lock", "battery", "#22B573"], ["time", "Date & Time", "clock", "#EF9A1D"], [],
@@ -27,7 +27,7 @@ AppWindow {
                             MouseArea { id: sm; anchors.fill: parent; hoverEnabled: true; onClicked: win.page = si.modelData[0] } } } } } } }
     Txt { x: side.width + 26; y: 14; height: 26; font.pixelSize: 19; font.weight: Font.Bold; text: { for (const p of win.pages) if (p[0] === win.page) return p[1]; return "" } }
     Binding { target: Sys; property: "everySecond"; value: win.page === "time" }
-    Loader { id: ld; x: side.width; y: 48; width: parent.width - x; height: parent.height - y; sourceComponent: ({ network: pNet, bluetooth: pBt, look: pLook, wallpaper: pWall, dock: pDock, bar: pBar, frames: pFrames, widgets: pWidgets, motion: pMotion, display: pDisp, nesu: pNesu, phone: pPhone, android: pAndroid, windows: pWin, sound: pSound, keyboard: pKb, mouse: pMouse, power: pPower, time: pTime, update: pUpdate, shortcuts: pKeys, about: pAbout })[win.page] || pLook
+    Loader { id: ld; x: side.width; y: 48; width: parent.width - x; height: parent.height - y; sourceComponent: ({ network: pNet, bluetooth: pBt, look: pLook, wallpaper: pWall, saver: pSaver, dock: pDock, bar: pBar, frames: pFrames, widgets: pWidgets, motion: pMotion, display: pDisp, nesu: pNesu, phone: pPhone, android: pAndroid, windows: pWin, sound: pSound, keyboard: pKb, mouse: pMouse, power: pPower, time: pTime, update: pUpdate, shortcuts: pKeys, about: pAbout })[win.page] || pLook
         onLoaded: { fadeIn.restart() } NumberAnimation { id: fadeIn; target: ld; property: "opacity"; from: 0; to: 1; duration: Theme.t(180) } }
     component Page: Scroll { id: pg; pad: 24; default property alias kids: cl.data; ColumnLayout { id: cl; width: parent.width; spacing: 16 } }
     component Hint: Txt { Layout.fillWidth: true; Layout.leftMargin: 4; color: Theme.sub; font.pixelSize: 12; wrapMode: Text.WordWrap; elide: Text.ElideNone }
@@ -72,11 +72,17 @@ AppWindow {
         // Your own pictures: Wallpapers first, then the newest of the rest
         Component.onCompleted: Sys.run(["sh", "-c", "cd; { find Pictures/Wallpapers -maxdepth 2 -type f -printf '9%T@ %p\\n'; find Pictures Downloads -maxdepth 2 -type f -size +40k -not -path 'Pictures/Wallpapers/*' -printf '1%T@ %p\\n'; } 2>/dev/null | grep -iE '\\.(jpe?g|png|webp)$' | sort -rn | head -40 | cut -d' ' -f2-"], (c, o) => mine = o.split("\n").filter(x => x).map(x => ({ path: Sys.home + "/" + x, name: x.split("/").pop().replace(/\.[^.]*$/, "") })))
         component Wp: Item { id: wi; property var o; implicitHeight: 138; Layout.fillWidth: true; readonly property bool on: Config[wp_.key] === o.path
-            Rectangle { width: parent.width; height: 112; radius: 13; color: "transparent"; border.width: wi.on ? 3 : 0; border.color: Theme.accent; Pic { anchors.fill: parent; anchors.margins: wi.on ? 5 : 0; radius: wi.on ? 9 : 13; source: wi.o.path } }
+            Rectangle { width: parent.width; height: 112; radius: 13; color: "transparent"; border.width: wi.on ? 3 : 0; border.color: Theme.accent; Pic { anchors.fill: parent; anchors.margins: wi.on ? 5 : 0; radius: wi.on ? 9 : 13; source: wi.o.path + (wi.o.at || "") } }
             Txt { y: 117; width: parent.width; horizontalAlignment: Text.AlignHCenter; text: wi.o.name } MouseArea { anchors.fill: parent; onClicked: Config.set(wp_.key, wi.o.path) } }
         Card { Sw { text: "Match light and dark"; sub: "Use a different wallpaper in dark mode"; key: "wallpaperAuto" }
             Pk { text: "Change by itself"; key: "wallpaperShuffle"; options: [[0, "Never"], [15, "Every 15 minutes"], [60, "Every hour"], [1440, "Every day"]] }
             Pk { text: "Picture size"; key: "wallpaperFit"; last: true; options: [["fill", "Fill the screen"], ["fit", "Show all of it"], ["stretch", "Stretch"], ["center", "Actual size"], ["tile", "Tiles"]] } }
+        Head { text: "Living: they change with the time of day" }
+        GridLayout { Layout.fillWidth: true; columns: Math.max(3, Math.floor(width / 175)); columnSpacing: 14; rowSpacing: 14
+            Repeater { model: ["Lake", "City", "Flow Day"]; Wp { id: lw; required property string modelData; property int k: -1; readonly property var hours: ["0600", "0715", "1000", "1400", "1730", "1915", "2030", "2200"]
+                o: ({ path: "living:" + modelData, at: k < 0 ? "" : "@" + hours[k], name: modelData })
+                HoverHandler { id: lh; onHoveredChanged: lw.k = hovered ? 0 : -1 } Timer { interval: 700; repeat: true; running: lh.hovered; onTriggered: lw.k = (lw.k + 1) % 8 } } } }
+        Card { Pk { text: "On top of it"; sub: "Rests while a window covers the whole screen"; key: "wallpaperFx"; last: true; options: [["", "Nothing"], ["snow", "Snow"], ["rain", "Rain"], ["fireflies", "Fireflies"], ["bubbles", "Bubbles"], ["stars", "Shooting stars"]] } }
         Head { text: "Nexos" }
         GridLayout { Layout.fillWidth: true; columns: Math.max(3, Math.floor(width / 175)); columnSpacing: 14; rowSpacing: 14; Repeater { model: Sys.files("/usr/share/backgrounds/nexos", ["*.jpg", "*.png"]); Wp { required property var modelData; o: modelData } } }
         Head { text: "Colors" }
@@ -89,7 +95,27 @@ AppWindow {
         Hint { text: "Pictures from your Pictures and Downloads folders show up here. The ones in Pictures › Wallpapers also take part when the wallpaper changes by itself." }
         Btn { text: "Open Wallpapers folder"; icon: "folder"; onClicked: Sys.run(["sh", "-c", "mkdir -p \"$HOME/Pictures/Wallpapers\" && xdg-open \"$HOME/Pictures/Wallpapers\""]) }
     } }
-    Component { id: pDock; Page {
+    Component { id: pSaver; Page {
+        Card { Pk { text: "Start after"; key: "saverAfter"; options: [[1, "1 minute"], [2, "2 minutes"], [5, "5 minutes"], [10, "10 minutes"], [20, "20 minutes"], [0, "Never"]] }
+            Row_ { text: "Lock after"; sub: "Set this in Power & Lock"; last: true; Txt { text: Sys.live ? "Off" : Config.lockAfter ? Config.lockAfter + " minutes" : "Never"; color: Theme.sub } } }
+        GridLayout { Layout.fillWidth: true; columns: Math.max(3, Math.floor(width / 200)); columnSpacing: 14; rowSpacing: 14
+            Repeater { model: [["flow", "Flow"], ["stars", "Stars"], ["strings", "Strings"], ["mark", "Nexos"], ["clock", "Clock"], ["photos", "My pictures"], ["none", "None"]]
+                Item { id: sv; required property var modelData; readonly property bool on: (Config.saver || "flow") === modelData[0]; implicitHeight: 146; Layout.fillWidth: true
+                    Rectangle { id: sf; width: parent.width; height: 120; radius: 13; color: "transparent"; border.width: sv.on ? 3 : 0; border.color: Theme.accent
+                        Rectangle { anchors.fill: parent; anchors.margins: sv.on ? 5 : 0; radius: 10; color: "#04060E"; clip: true
+                            SaverArt { visible: ["flow", "stars", "strings"].indexOf(sv.modelData[0]) >= 0; anchors.fill: parent; kind: sv.modelData[0]; running: visible && sm.containsMouse; fps: 20 }
+                            Logo { visible: sv.modelData[0] === "mark"; anchors.centerIn: parent; width: 50; height: 50; aurora: true }
+                            Txt { visible: sv.modelData[0] === "clock"; anchors.centerIn: parent; text: Sys.fmt(Sys.now, Config.clock24 ? "HH:mm" : "h:mm"); color: "#F2F6FF"; font.pixelSize: 38; font.weight: Font.DemiBold }
+                            Pic { visible: sv.modelData[0] === "photos"; anchors.fill: parent; radius: 10; source: visible ? "/usr/share/backgrounds/nexos/Sunset.jpg" : "" }
+                            Txt { visible: sv.modelData[0] === "none"; anchors.centerIn: parent; text: "Off"; color: "#8FA3C8" } } }
+                    Txt { y: 125; width: parent.width; horizontalAlignment: Text.AlignHCenter; text: sv.modelData[1] }
+                    MouseArea { id: sm; anchors.fill: parent; hoverEnabled: true; onClicked: Config.set("saver", sv.modelData[0]) } } } }
+        Btn { text: "Try it"; visible: Config.saver !== "none"; onClicked: Sys.run(["nexos", "msg", "saver"]) }
+        Hint { text: "Any key or a push of the mouse ends it. You can also start it from a corner of the screen, in Mouse & Touchpad." }
+    } }
+    Component { id: pDock; Page { id: dkp
+        property var homes: []
+        Component.onCompleted: Sys.run(["sh", "-c", "cd; ls -d */ 2>/dev/null"], (c, o) => dkp.homes = ["."].concat(o.split("\n").filter(x => x).map(x => x.slice(0, -1))))
         Card { Pk { text: "Place"; key: "dockSide"; options: [["left", "Left"], ["bottom", "Bottom"], ["right", "Right"]] }
             Pk { text: "Style"; key: "dockStyle"; options: [["float", "Floating"], ["edge", "Full bar"], ["clear", "Only icons"]] }
             Row_ { text: "Size"; Slide { width: 220; value: (Config.dockSize - 28) / 60; onMoved: v => Config.set("dockSize", Math.round(28 + v * 60)) } }
@@ -98,6 +124,10 @@ AppWindow {
             Row_ { text: "How much"; visible: Config.dockMagnify; Slide { width: 220; value: (Config.dockZoom - 1.15) / 1.0; onMoved: v => Config.set("dockZoom", Math.round((1.15 + v) * 20) / 20) } }
             Pk { text: "Mark open apps with"; key: "dockMark"; last: true; options: [["dot", "A dot"], ["line", "A line"], ["none", "Nothing"]] } }
         Card { Sw { text: "Hide automatically"; key: "dockAutohide" } Sw { text: "Click an open app to minimize it"; key: "clickMinimize" } Sw { text: "Show the Trash"; key: "dockTrash"; last: true } }
+        Head { text: "Folders in the dock" }
+        Card { Repeater { model: Config.dockFolders || []; Row_ { id: df; required property var modelData; required property int index; text: modelData.p === "." ? "Home" : modelData.p.split("/").pop(); icon: "folder"
+                Row { spacing: 8; Picker { width: 130; options: [["auto", "By itself"], ["fan", "Fan"], ["grid", "Grid"]]; value: df.modelData.v; onPicked: v => Config.set("dockFolders", Config.dockFolders.map((x, i) => i === df.index ? { p: x.p, v: v } : x)) } Btn { text: "Remove"; onClicked: Config.set("dockFolders", Config.dockFolders.filter((x, i) => i !== df.index)) } } } }
+            Row_ { text: "Add a folder"; last: true; Picker { width: 200; options: dkp.homes.filter(h => !(Config.dockFolders || []).some(f => f.p === h)).map(h => [h, h === "." ? "Home" : h]); value: ""; onPicked: v => Config.set("dockFolders", (Config.dockFolders || []).concat([{ p: v, v: "auto" }])) } } }
         Hint { text: "Drag icons to rearrange them. Drag one off the dock to remove it. Right-click any app to keep it in the dock, or an empty spot for quick options." }
     } }
     Component { id: pBar; Page {
@@ -265,13 +295,15 @@ AppWindow {
         readonly property var lays: [["us", "English (US)"], ["gb", "English (UK)"], ["es", "Spanish"], ["latam", "Spanish (Latin America)"], ["fr", "French"], ["ca", "French (Canada)"], ["de", "German"], ["it", "Italian"], ["pt", "Portuguese"], ["br", "Portuguese (Brazil)"], ["pl", "Polish"], ["ru", "Russian"], ["ua", "Ukrainian"], ["tr", "Turkish"], ["se", "Swedish"], ["no", "Norwegian"], ["dk", "Danish"], ["fi", "Finnish"], ["nl", "Dutch"], ["cz", "Czech"], ["gr", "Greek"], ["il", "Hebrew"], ["ara", "Arabic"], ["in", "Hindi"], ["jp", "Japanese"], ["kr", "Korean"]]
         Card { Row_ { text: "Keyboard layout"; last: true; Picker { width: 200; options: kp.lays; value: Config.kbLayout || "us"; onPicked: v => { Config.set("kbLayout", v); Sys.run(["pkexec", "/usr/libexec/nexos-helper", "keyboard", v]) } } } }
         Card { Row_ { text: "Try it"; last: true; Field { width: 260; placeholderText: "Type here" } } }
+        Head { text: "Clipboard" }
+        Card { Sw { text: "Remember what I copy"; sub: "Super+V shows it. Things you pin stay, the rest is forgotten when you sign out."; key: "clipHistory" } Row_ { text: "Emoji"; sub: "Super+. opens every emoji, wherever you type"; last: true; Btn { text: "Open"; onClicked: Sys.run(["nexos", "msg", "emoji"]) } } }
     } }
     Component { id: pMouse; Page {
         Card { Row_ { text: "Pointer speed"; Slide { width: 220; value: (Config.pointerSpeed + 1) / 2; onMoved: v => Config.set("pointerSpeed", Math.round((v * 2 - 1) * 20) / 20) } } Sw { text: "Natural scrolling with a mouse"; sub: "The page follows the wheel the other way round"; key: "mouseNatural"; last: true } }
         Head { text: "Touchpad" }
         Card { Sw { text: "Tap to click"; key: "tapToClick" } Sw { text: "Natural scrolling"; key: "naturalScroll"; last: true } }
         Head { text: "Screen corners" }
-        Card { Repeater { model: [["cornerTL", "Top left"], ["cornerTR", "Top right"], ["cornerBL", "Bottom left"], ["cornerBR", "Bottom right"]]; Pk { required property var modelData; required property int index; text: modelData[1]; key: modelData[0]; last: index === 3; w_: 200; options: [["none", "Nothing"], ["overview", "Show all windows"], ["desktop", "Show the desktop"], ["launcher", "All apps"], ["search", "Search"], ["control", "Control Center"], ["monitor", "Task Manager"], ["lock", "Lock"]] } } }
+        Card { Repeater { model: [["cornerTL", "Top left"], ["cornerTR", "Top right"], ["cornerBL", "Bottom left"], ["cornerBR", "Bottom right"]]; Pk { required property var modelData; required property int index; text: modelData[1]; key: modelData[0]; last: index === 3; w_: 200; options: [["none", "Nothing"], ["overview", "Show all windows"], ["desktop", "Show the desktop"], ["launcher", "All apps"], ["search", "Search"], ["control", "Control Center"], ["monitor", "Task Manager"], ["lock", "Lock"], ["saver", "Screen saver"]] } } }
         Hint { text: "Push the pointer into a corner for a moment to use it." }
         Hint { text: "Swipe sideways with three fingers to change desktops. Pinch with three fingers to see all windows." }
     } }
@@ -281,7 +313,7 @@ AppWindow {
         Card { visible: Sys.hasBattery; Row_ { icon: "battery"; tint: Theme.good; text: "Battery " + Sys.battery + "%"; sub: Sys.charging ? "Plugged in" : "On battery"; last: true } }
         Card { visible: !!pp.prof; Row_ { text: "Power mode"; last: true; Picker { options: [["power-saver", "Save power"], ["balanced", "Balanced"], ["performance", "Full speed"]]; value: pp.prof; onPicked: v => { pp.prof = v; Sys.run(["powerprofilesctl", "set", v]) } } } }
         Card { Row_ { text: "Turn the screen off after"; Picker { options: [[2, "2 minutes"], [5, "5 minutes"], [10, "10 minutes"], [15, "15 minutes"], [30, "30 minutes"], [0, "Never"]]; value: Config.screenOffAfter; onPicked: v => Config.set("screenOffAfter", v) } }
-            Row_ { text: "Lock after"; sub: Sys.live ? "Locking is off on the live disc" : "Takes effect next time you sign in"; Picker { options: [[2, "2 minutes"], [5, "5 minutes"], [10, "10 minutes"], [30, "30 minutes"], [0, "Never"]]; value: Config.lockAfter; onPicked: v => Config.set("lockAfter", v) } }
+            Row_ { text: "Lock after"; sub: Sys.live ? "Locking is off on the live disc" : ""; Picker { options: [[2, "2 minutes"], [5, "5 minutes"], [10, "10 minutes"], [30, "30 minutes"], [0, "Never"]]; value: Config.lockAfter; onPicked: v => Config.set("lockAfter", v) } }
             Row_ { text: "Sign in automatically"; sub: "Skip the password when the computer starts"; last: true; Toggle { on: pp.auto; enabled: !Sys.live; onToggled: v => Sys.run(["pkexec", "/usr/libexec/nexos-helper", "autologin", v ? "on" : "off"], c => { if (!c) pp.auto = v }) } } }
     } }
     Component { id: pTime; Page { id: tp
@@ -344,7 +376,7 @@ AppWindow {
         Hint { visible: Sys.live; text: "You're running from the live disc, so updates are forgotten when you shut down. Install Nexos to keep them." }
     } }
     Component { id: pKeys; Page {
-        Repeater { model: [["Everyday", [["Search", "Super Space"], ["All apps", "Super A"], ["Nesu", "Super N"], ["Files", "Super E"], ["Terminal", "Super T"], ["Settings", "Super ,"], ["Lock the screen", "Super L"]]], ["Windows", [["Switch window", "Alt Tab"], ["See all windows", "Super Tab"], ["Close", "Super Q"], ["Minimize", "Super M"], ["Full screen", "Super F"], ["Left or right half", "Super ← →"], ["Fill the screen", "Super ↑"], ["Show the desktop", "Super D"], ["Next or previous desktop", "Ctrl Super ← →"], ["Move a window from anywhere", "Super + drag"]]], ["Extras", [["Picture of the screen", "Super Shift 3"], ["Picture of part of the screen", "Super Shift 4"], ["Zoom in", "Super + scroll"], ["Task Manager", "Ctrl Shift Esc"]]]]
+        Repeater { model: [["Everyday", [["Search", "Super Space"], ["All apps", "Super A"], ["Nesu", "Super N"], ["Files", "Super E"], ["Terminal", "Super T"], ["Settings", "Super ,"], ["Lock the screen", "Super L"]]], ["Windows", [["Switch window", "Alt Tab"], ["See all windows", "Super Tab"], ["Close", "Super Q"], ["Minimize", "Super M"], ["Full screen", "Super F"], ["Left or right half", "Super ← →"], ["Fill the screen", "Super ↑"], ["Show the desktop", "Super D"], ["Next or previous desktop", "Ctrl Super ← →"], ["Move a window from anywhere", "Super + drag"]]], ["Extras", [["Picture of the screen", "Super Shift 3"], ["Picture of part of the screen", "Super Shift 4"], ["Pictures and videos of the screen", "Super Shift 5"], ["Clipboard history", "Super V"], ["Emoji", "Super ."], ["Zoom in", "Super + scroll"], ["Task Manager", "Ctrl Shift Esc"]]]]
             ColumnLayout { id: kg; required property var modelData; spacing: 8; Layout.fillWidth: true; Head { text: kg.modelData[0]; Layout.bottomMargin: 0 } Card { Repeater { model: kg.modelData[1]; Row_ { required property var modelData; required property int index; implicitHeight: 38; text: modelData[0]; last: index === kg.modelData[1].length - 1; Repeater { model: modelData[1].split(" "); Rectangle { required property string modelData; readonly property bool plain: modelData === "+" || modelData === "drag" || modelData === "scroll"; width: Math.max(24, kt.implicitWidth + 14); height: 23; radius: 6; color: plain ? "transparent" : Theme.field; border.width: plain ? 0 : 1; border.color: Theme.line; Txt { id: kt; anchors.centerIn: parent; text: parent.modelData; font.pixelSize: 12; font.weight: Font.Medium } } } } } } } }
         Hint { text: "Super is the key with the Windows or ⌘ sign." }
     } }

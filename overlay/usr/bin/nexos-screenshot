@@ -1,6 +1,15 @@
 #!/bin/sh
+# nexos-screenshot full|area|window
 D="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")/Screenshots"; mkdir -p "$D"; F="$D/Screenshot $(date '+%Y-%m-%d at %H.%M.%S').png"
-if [ "$1" = area ]; then G=$(slurp -b 0A102066 -c 38A8FFFF -s 00000000 -w 2) || exit 0; grim -g "$G" "$F"; else grim "$F"; fi || exit 1
+S="-b 0A102066 -c 38A8FFFF -s 00000000 -w 2"
+case "$1" in
+  area) G=$(slurp $S) || exit 0;;
+  window) if R=$(nexos rects); then G=$(nexos pick "$R"); [ -n "$G" ] || exit 0; sleep 0.35   # that window comes to the front first
+    else G=$(slurp $S) || exit 0; fi;;
+  *) G=;;
+esac
+[ -n "$G" ] && sleep 0.15
+if [ -n "$G" ]; then grim -g "$G" "$F"; else grim "$F"; fi || exit 1
 wl-copy --type image/png < "$F" & pw-play /usr/share/sounds/nexos/screenshot.oga 2>/dev/null &
-A=$(notify-send -a Screenshot -i "$F" -h "string:image-path:$F" --action=default=Open --action=open=Open "Screenshot saved" "It's in Pictures › Screenshots, and copied so you can paste it.")
-[ -n "$A" ] && xdg-open "$F"
+A=$(notify-send -a Screenshot -i "$F" -h "string:image-path:$F" --action=default=Open --action=draw="Draw on it" --action=open=Open "Screenshot saved" "It's in Pictures › Screenshots, and copied so you can paste it.")
+case "$A" in draw|default) exec nexos markup "$F";; open) exec xdg-open "$F";; esac
