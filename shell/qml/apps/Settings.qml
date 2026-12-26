@@ -218,7 +218,7 @@ AppWindow {
         readonly property bool looking: !linked || more
         Phone { id: ph; on: true; Component.onCompleted: { Config.set("phone", true); ph.send({ c: "scan", on: !pp_.linked }) } onChanged: if (pp_.looking !== pp_.sent) { pp_.sent = pp_.looking; ph.send({ c: "scan", on: pp_.looking }) } } property bool sent: true
         onMoreChanged: { sent = looking; ph.send({ c: "scan", on: looking }) }
-        Component.onDestruction: { ph.send({ c: "scan", on: false }); if (!pp_.linked) Config.set("phone", false) }
+        Component.onDestruction: { ph.send({ c: "scan", on: false }); if (pp_.st.e && !pp_.linked) Config.set("phone", false) }
         Component.onCompleted: Sys.run(["sh", "-c", "ls /sys/class/bluetooth 2>/dev/null | grep -q . && echo bt; ip -4 addr | grep -q 'inet 10\\.0\\.2\\.' && systemd-detect-virt -q && echo nat"], (c, o) => { pp_.hasBt = /bt/.test(o); pp_.nat = /nat/.test(o) })
         component Step: RowLayout { property string n; property string t; property bool ok: false; spacing: 12; Layout.fillWidth: true; Layout.leftMargin: 14; Layout.rightMargin: 14; Rectangle { Layout.alignment: Qt.AlignTop; width: 24; height: 24; radius: 12; color: parent.ok ? Theme.good : Theme.a(Theme.accent, .15); Txt { visible: !parent.parent.ok; anchors.centerIn: parent; text: parent.parent.n; font.weight: Font.Bold; font.pixelSize: 12; color: Theme.accent } Sym { visible: parent.parent.ok; anchors.centerIn: parent; name: "check"; s: 13; color: "#FFFFFF" } } Txt { Layout.fillWidth: true; text: parent.t; wrapMode: Text.WordWrap; elide: Text.ElideNone; lineHeight: 1.2 } }
         // ---- linked

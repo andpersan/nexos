@@ -111,7 +111,7 @@ Window {
         you = t; q.text = ""; aloud = spoken; mood = "thinking"; bye.stop()
         if (t === "Get my voice") { Sys.spawn(["nexos", "settings", "nesu"]); hide(); return }
         if (t === "Sound settings") { Sys.spawn(["nexos", "settings", "sound"]); hide(); return }
-        if (/\b(?:wi-?fi|network|internet)\b/i.test(t) && !nets.length) Sys.run(["nmcli", "-t", "-g", "NAME", "connection", "show"], (c, o) => nets = o.split("\n").filter(x => x && x !== "lo"))
+        Sys.run(["nmcli", "-t", "-g", "NAME", "connection", "show"], (c, o) => nets = o.split("\n").filter(x => x && x !== "lo"))
         let r; try { r = Mind.think(t, state()) } catch (e) { console.warn("nesu:", e); r = { say: "Something went wrong in my head. Try saying it another way.", do: [] } }
         obey(r) }
     function obey(r) {
@@ -149,7 +149,7 @@ Window {
         case "volume": Sys.setVolume(a.v); if (Sys.muted) Sys.toggleMute(); shell.osd.show("volume"); break
         case "mute": if (Sys.muted !== a.v) Sys.toggleMute(); shell.osd.show("volume"); break
         case "brightness": Sys.setBrightness(a.v); shell.osd.show("sun"); break
-        case "radio": radio(a.k, a.v); break
+        case "radio": radio(a.k, a.v, a.quiet); break
         case "join": Sys.run(["nmcli", "connection", "up", "id", a.v], c => { if (c) tell("That didn't work. Pick the network here.", null, ["Open network settings"]) }); break
         case "paper": { const k = Theme.dark && Config.wallpaperAuto ? "wallpaperDark" : "wallpaper"; if (a.v && a.v[0] === "#") set(k, a.v); else if (a.v) { const f = Sys.files("/usr/share/backgrounds/nexos", ["*.jpg", "*.png"]).find(f => f.name.replace(/\.[^.]*$/, "") === a.v); if (f) set(k, f.path) } else { before = before.concat([[k, Config[k]]]); shell.nextPaper() } break }
         case "look": { const l = Theme.looks.concat(Config.looks || []).find(x => x.name === a.v); if (l) { const v = Theme.readLook(); before = before.slice(-9).concat([Object.keys(v).map(k => [k, v[k]])]); Theme.useLook(l.set) } break }
@@ -187,9 +187,9 @@ Window {
         case "hangup": phone.hangup(); break
         } }
     Timer { id: hideSoon; interval: 1800; onTriggered: w.hide() }
-    function radio(k, v) {
+    function radio(k, v, hush) {
         if (k === "wifi") Sys.run(["sh", "-c", "nmcli -t -f TYPE device | grep -qx wifi || exit 9; nmcli radio wifi " + (v ? "on" : "off")], c => { if (c) tell(c === 9 ? "This computer has no Wi-Fi." : "I couldn't change the Wi-Fi.") ; Sys.refreshNet() })
-        else Sys.run(["sh", "-c", "ls /sys/class/bluetooth 2>/dev/null | grep -q . || exit 9; " + (v ? "rfkill unblock bluetooth; timeout 5 bluetoothctl power on" : "timeout 5 bluetoothctl power off") + " >/dev/null"], c => { if (c) tell(c === 9 ? "This computer has no Bluetooth." : "I couldn't change Bluetooth.") }) }
+        else Sys.run(["sh", "-c", "ls /sys/class/bluetooth 2>/dev/null | grep -q . || exit 9; " + (v ? "rfkill unblock bluetooth; timeout 5 bluetoothctl power on" : "timeout 5 bluetoothctl power off") + " >/dev/null"], c => { if (c && !hush) tell(c === 9 ? "This computer has no Bluetooth." : "I couldn't change Bluetooth.") }) }
     function media(v) {
         if (v === "what") { Sys.run(["playerctl", "metadata", "--format", "{{title}}|{{artist}}"], (c, o) => { const p = o.trim().split("|"); if (c || !p[0]) tell("Nothing is playing."); else tell("This is “" + p[0] + "”" + (p[1] ? " by " + p[1] : "") + ".") }); return }
         Sys.run(["playerctl", v], c => { if (c) tell(v === "play" ? "There's nothing to play yet. Tell me what you'd like to hear." : "Nothing is playing.", null, v === "play" ? ["Open YouTube"] : []); else tell(({ pause: "Paused.", play: "Playing.", next: "Next one.", previous: "Going back." })[v]) }) }
