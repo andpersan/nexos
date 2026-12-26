@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Phone
+Comment=Call and text with your own number
+Exec=nexos phone
+Icon=nexos-phone
+Categories=Network;Telephony;
+Keywords=call;text;sms;message;contacts;dial;friends;
+StartupWMClass=org.nexos.phone

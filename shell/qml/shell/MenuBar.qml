@@ -70,6 +70,8 @@ Window {
                 MouseArea { anchors.fill: parent; onClicked: w.shell.settings("power") }
             }
             Top { visible: Config.barNetwork !== false; sym: Sys.net.type === "ethernet" ? "ethernet" : Sys.net.type === "wifi" ? "wifi" : "wifi-off"; onHit: w.shell.settings("network"); name: "" }
+            Top { id: nb; visible: Config.nesu !== false && Config.barNesu !== false; sym: "nesu"; name: ""; onHit: w.shell.command("nesu")
+                Rectangle { visible: w.shell.nesu.waiting; x: parent.width - 11; y: 4; width: 5; height: 5; radius: 2.5; color: Theme.accent } }
             Top { visible: Config.barSearch !== false; sym: "search"; name: ""; onHit: w.shell.command("search") }
             Top { sym: "control"; name: "control" }
             Top { visible: Config.barClock !== "center"; name: "notes"; label: { Sys.now; const d = Config.clockDate ? "ddd MMM d  " : ""; return Sys.fmt(Sys.now, d + (Config.clock24 ? "HH:mm" : "h:mm") + (Config.clockSeconds ? ":ss" : "") + (Config.clock24 ? "" : " AP")) } }

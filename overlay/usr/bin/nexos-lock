@@ -15,7 +15,11 @@ Q
   [ -s "$I" ] && set -- "$@" --image "$N:$I"
 done
 [ -n "$P" ] && exit 0
-exec swaylock -f -e -K --image "$B" "$@" --scaling fill --font "Inter" --font-size 22 --indicator-radius 78 --indicator-thickness 7 --indicator-idle-visible \
+nexos msg locked 2>/dev/null   # Nesu stops listening
+swaylock -f -e -K --image "$B" "$@" --scaling fill --font "Inter" --font-size 22 --indicator-radius 78 --indicator-thickness 7 --indicator-idle-visible \
   --inside-color 0A1020B0 --ring-color FFFFFF55 --line-color 00000000 --separator-color 00000000 --text-color FFFFFF --key-hl-color "$A" --bs-hl-color FF665C \
   --inside-ver-color 0A1020B0 --ring-ver-color "$A" --line-ver-color 00000000 --text-ver-color FFFFFF --inside-wrong-color 0A1020B0 --ring-wrong-color FF665C --line-wrong-color 00000000 --text-wrong-color FFFFFF \
   --inside-clear-color 0A1020B0 --ring-clear-color FFFFFF88 --line-clear-color 00000000 --text-clear-color FFFFFF
+R=$?
+( L=$(pgrep -n -u "$(id -u)" -x swaylock) && tail --pid="$L" -f /dev/null; nexos msg unlocked ) >/dev/null 2>&1 </dev/null &
+exit $R

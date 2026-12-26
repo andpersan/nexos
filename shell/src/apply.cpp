@@ -54,7 +54,7 @@ int applySettings(const QVariantMap &c)
     struct B { const char *id, *key, *cmd; } binds[] = {
         {"search", "<super> KEY_SPACE", "nexos msg search"}, {"launcher", "<super> KEY_A", "nexos msg launcher"}, {"launcher2", "KEY_F4", "nexos msg launcher"}, {"control", "<super> KEY_C | <super> <shift> KEY_C", "nexos msg control"},
         {"terminal", "<super> KEY_T", "nexos launch foot"}, {"files", "<super> KEY_E", "nexos launch thunar"}, {"settings", "<super> KEY_COMMA", "nexos settings"}, {"lock", "<super> KEY_L", "nexos msg lock"},
-        {"shot", "<super> <shift> KEY_3 | KEY_SYSRQ", "nexos-screenshot full"}, {"area", "<super> <shift> KEY_4", "nexos-screenshot area"}, {"quit", "<ctrl> <shift> KEY_ESC | <super> <alt> KEY_ESC", "nexos monitor"}, {"power", "KEY_POWER", "nexos msg power"},
+        {"shot", "<super> <shift> KEY_3 | KEY_SYSRQ", "nexos-screenshot full"}, {"area", "<super> <shift> KEY_4", "nexos-screenshot area"}, {"quit", "<ctrl> <shift> KEY_ESC | <super> <alt> KEY_ESC", "nexos monitor"}, {"power", "KEY_POWER", "nexos msg power"}, {"nesu", "<super> KEY_N", "nexos msg nesu"},
     };
     for (auto &b : binds) o << "binding_" << b.id << " = " << b.key << "\ncommand_" << b.id << " = " << b.cmd << "\n";
     struct R { const char *id, *key, *cmd; } reps[] = {{"volup", "KEY_VOLUMEUP", "nexos msg volume-up"}, {"voldn", "KEY_VOLUMEDOWN", "nexos msg volume-down"}, {"brup", "KEY_BRIGHTNESSUP", "nexos msg brightness-up"}, {"brdn", "KEY_BRIGHTNESSDOWN", "nexos msg brightness-down"}};
@@ -123,7 +123,7 @@ int applySettings(const QVariantMap &c)
 <labwc_config><core><decoration>server</decoration><gap>0</gap></core><theme><name>%1</name><titlebar><layout>%2</layout><showTitle>yes</showTitle></titlebar><cornerRadius>%3</cornerRadius><font name="%4" size="10" weight="bold"/></theme>
 <windowRules><windowRule identifier="org.nexos.*" serverDecoration="no"/></windowRules>
 <keyboard><default/>
-<keybind key="W-space"><action name="Execute" command="nexos msg search"/></keybind><keybind key="W-a"><action name="Execute" command="nexos msg launcher"/></keybind><keybind key="W-q"><action name="Close"/></keybind><keybind key="W-m"><action name="Iconify"/></keybind><keybind key="W-t"><action name="Execute" command="nexos launch foot"/></keybind><keybind key="W-l"><action name="Execute" command="nexos msg lock"/></keybind><keybind key="C-S-Escape"><action name="Execute" command="nexos monitor"/></keybind><keybind key="A-Tab"><action name="NextWindow"/></keybind>
+<keybind key="W-space"><action name="Execute" command="nexos msg search"/></keybind><keybind key="W-n"><action name="Execute" command="nexos msg nesu"/></keybind><keybind key="W-a"><action name="Execute" command="nexos msg launcher"/></keybind><keybind key="W-q"><action name="Close"/></keybind><keybind key="W-m"><action name="Iconify"/></keybind><keybind key="W-t"><action name="Execute" command="nexos launch foot"/></keybind><keybind key="W-l"><action name="Execute" command="nexos msg lock"/></keybind><keybind key="C-S-Escape"><action name="Execute" command="nexos monitor"/></keybind><keybind key="A-Tab"><action name="NextWindow"/></keybind>
 </keyboard><mouse><default/></mouse></labwc_config>
 )");
     const bool changed = put(".config/labwc/rc.xml", rc.arg(theme, right ? ":iconify,max,close" : "close,iconify,max:", QString::number(qMin(corner, 14)), font));

@@ -9,7 +9,7 @@ AppWindow {
     readonly property var tabs: [["home", "Discover", "star"], ["Game", "Games", "game"], ["Network", "Chat & Web", "chat"], ["AudioVideo", "Music & Video", "music"], ["Graphics", "Art & Design", "brush"], ["Development", "Coding", "code"], ["Office", "Work & School", "book"], ["Utility", "Tools", "grid"], [], ["android", "Android", "phone"], ["mine", "Installed", "check"]]
     readonly property var picks: ["com.valvesoftware.Steam", "org.vinegarhq.Sober", "org.prismlauncher.PrismLauncher", "com.discordapp.Discord", "com.spotify.Client", "com.usebottles.bottles", "com.obsproject.Studio", "org.libreoffice.LibreOffice", "org.godotengine.Godot", "com.unity.UnityHub", "org.blender.Blender", "org.kde.krita"]
     readonly property var nick: ({ "org.vinegarhq.Sober": "Roblox (Sober)", "org.prismlauncher.PrismLauncher": "Minecraft (Prism)", "org.gimp.GIMP": "GIMP" })
-    Connections { target: Sys; function onMessage(t) { if (t === "games") { w.tab = "Game"; w.raise() } } }
+    Connections { target: Sys; function onMessage(t) { if (t === "games") { w.tab = "Game"; w.raise() } else w.order(t) } }
     function get(url, cb, body) { const x = new XMLHttpRequest(); x.onreadystatechange = () => { if (x.readyState !== 4) return; if (x.status === 200) { w.offline = false; try { cb(JSON.parse(x.responseText)) } catch (e) { cb(null) } } else { if (x.status === 0) w.offline = true; cb(null) } }; x.open(body ? "POST" : "GET", api + url); if (body) { x.setRequestHeader("Content-Type", "application/json"); x.send(JSON.stringify(body)) } else x.send() }
     function norm(h) { return h ? { id: h.app_id || h.id, name: nick[h.app_id || h.id] || h.name, sum: h.summary || "", icon: h.icon || "", dev: h.developer_name || "", verified: h.verification_verified === true, desc: h.description || "", shots: h.screenshots || [] } : null }
     function mineList() { Sys.run(["flatpak", "list", "--app", "--columns=application,name,version,size"], (c, o) => { const m = {}; for (const l of o.split("\n")) { const f = l.split("\t"); if (f[0]) m[f[0]] = { id: f[0], name: f[1], ver: f[2], size: f[3] } } w.installed = m }) }
@@ -30,7 +30,13 @@ AppWindow {
         Sys.stream(["script", "-qefc", cmd, "/dev/null"], t => { log = (log + t).slice(-3000); const m = t.match(/(\d{1,3})%/g); const n = t.match(/(\d+)\/(\d+)/); if (m || n) { const o = jobs[a.id] || {}; job(a.id, { p: m ? parseInt(m[m.length - 1]) / 100 : o.p, t: (n ? n[1] + " of " + n[2] : o.t) || "Installing" }) } }, c => {
             job(a.id, null); mineList(); Apps.refresh(); Sys.run(["nexos", "msg", "apps"]); if (c) Sys.run(["notify-send", "-a", "Store", "-i", "nexos-store", (remove ? "Couldn't remove " : "Couldn't install ") + a.name, /space/i.test(log) ? "There isn't enough free space." : /resolve|network|connect/i.test(log) ? "Check your internet and try again." : log.replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "").trim().split("\n").pop().slice(0, 140)]); else if (!remove) Sys.run(["notify-send", "-a", "Store", "-i", "nexos-store", a.name + " is installed", "Find it in Apps."]) })
     }
-    Component.onCompleted: { mineList(); open(tab) }
+    // "search:discord" and "install:com.discordapp.Discord", from Nesu
+    function order(t) {
+        const s = String(t || "").match(/^(search|install):(.+)$/); if (!s) { if (tabs.some(x => x[0] === t)) open(t); return }
+        raise(); requestActivate(); if (s[1] === "search") { tab = "home"; detail = null; q.text = s[2]; return }
+        if (!/^[A-Za-z0-9_.-]+$/.test(s[2])) return
+        get("appstream/" + s[2], d => { const n = norm(d); if (!n) return; view(n); if (!installed[n.id]) install(n) }) }
+    Component.onCompleted: { mineList(); if (/^(?:search|install):/.test(Args[0] || "")) { tab = "home"; open(tab); order(Args[0]) } else open(tab) }
     Rectangle { id: side; width: 206; height: parent.height; color: Theme.side; Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Theme.line } MouseArea { anchors.fill: parent; onPressed: w.startSystemMove() }
         Field { id: q; x: 12; y: 46; width: parent.width - 24; icon: "search"; placeholderText: "Search"; onTextChanged: st.restart(); Timer { id: st; interval: 380; onTriggered: if (q.text) { if (w.tab === "mine" || w.tab === "android") w.tab = "home"; w.detail = null; w.search(q.text) } else if (!w.list.length || w.cache[w.tab] !== w.list) w.open(w.tab) } }
         Column { x: 10; y: 92; width: parent.width - 20; spacing: 2; Repeater { model: w.tabs; Item { id: ti; required property var modelData; width: parent.width; height: modelData.length ? 34 : 14

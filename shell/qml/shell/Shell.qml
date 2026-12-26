@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Window
+import Nexos.Native
 import "../common"
 QtObject {
     id: shell
@@ -60,6 +61,9 @@ QtObject {
         case "desktop": { closeAll(); const any = Windows.list.some(x => !x.minimized); for (const x of Windows.list) x.setMinimized(any); break }
         case "apps": Apps.refresh(); break
         case "next-wallpaper": nextPaper(); break
+        case "nesu": nesu.command(p.slice(1).join("\n")); break
+        case "locked": nesu.locked = true; break
+        case "unlocked": nesu.locked = false; break
         case "monitor": Sys.spawn(["nexos", "monitor"]); break
         case "intro": intro.play(); break
         case "quit": Qt.quit(); break
@@ -111,6 +115,21 @@ QtObject {
     readonly property Search searchWin: Search { shell: shell_ }
     readonly property Toasts toasts: Toasts { shell: shell_ }
     readonly property Osd osd: Osd {}
+    // Your phone, if you linked one
+    readonly property Phone phone: Phone { on: Config.phone === true }
+    readonly property bool busyCalling: !!phone.call.state && phone.call.here === true
+    readonly property Nesu nesu: Nesu { shell: shell_ }
+    readonly property CallCard callCard: CallCard { shell: shell_ }
+    property var phoneNotes: ({})        // notification id -> what opening it should show
+    function phoneNote(title, body, icon, open, acts) { const safe = String(body).replace(/&/g, "&amp;").replace(/</g, "&lt;"), id = Notifs.Notify("Phone", 0, icon, title, safe, ["default", "Open"].concat(acts || []), { "desktop-entry": "nexos-phone" }, 9000); const m = Object.assign({}, phoneNotes); m[id] = open; phoneNotes = m }
+    readonly property Connections c6: Connections {
+        target: shell.phone
+        function onEvent(e) {
+            if (e.e === "note") { shell.phoneNote("Phone", e.t, "nexos-phone", "messages"); return } if (Config.phoneAlerts === false) return
+            if (e.e === "text") { if (shell.win && shell.win.appId === "org.nexos.phone") { if (Config.uiSounds) Sys.sound("text"); return } shell.phoneNote(e.name, e.b, "nexos-phone", "thread:" + e.id, ["reply", "Reply"]) }
+            else if (e.e === "missed") shell.phoneNote("Missed call", e.name || e.n || "Unknown number", "nexos-phone", "calls", e.n ? ["call", "Call back"] : []) }
+    }
+    readonly property Connections c7: Connections { target: Notifs; function onChosen(id, key) { const o = shell.phoneNotes[id]; if (!o) return; if (key === "call") { const c = shell.phone.recent[0]; if (c) shell.phone.dial(c.n, c.name || "") } else Sys.spawn(["nexos", "phone", o]) } }
     readonly property PowerDialog powerDialog: PowerDialog { shell: shell_ }
     readonly property Intro intro: Intro { shell: shell_ }
 }

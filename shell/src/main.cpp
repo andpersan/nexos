@@ -5,8 +5,10 @@
 #include "icons.h"
 #include "notifs.h"
 #include "paint.h"
+#include "phone.h"
 #include "sys.h"
 #include "tasks.h"
+#include "voice.h"
 #include "windows.h"
 #include <QCommandLineParser>
 #include <QDir>
@@ -107,6 +109,8 @@ int main(int argc, char **argv)
     if (mode == "msg") return sendTo("shell", rest) ? 0 : 1;
     if (mode == "probe-gl") return probeGl();
     if (mode == "lockimage") return lockImage(argc, argv);
+    if (mode == "voice") return runVoice(argc, argv);
+    if (mode == "phone-link") return runPhoneLink(argc, argv);
     const bool app = mode != "shell" && mode != "greeter" && mode != "apply" && mode != "launch" && mode != "autostart";
     if (app && mode != "open" && mode != "preview" && sendTo(mode, rest.empty() ? "raise" : rest)) return 0;
 
@@ -168,6 +172,8 @@ int main(int argc, char **argv)
     qmlRegisterType<Iris>("Nexos.Native", 1, 0, "Iris");
     qmlRegisterType<Graph>("Nexos.Native", 1, 0, "Graph");
     qmlRegisterType<Tasks>("Nexos.Native", 1, 0, "Tasks");
+    qmlRegisterType<Voice>("Nexos.Native", 1, 0, "Voice");
+    qmlRegisterType<Phone>("Nexos.Native", 1, 0, "Phone");
     auto *x = e.rootContext();
     x->setContextProperty("Config", &config);
     x->setContextProperty("Apps", &apps);

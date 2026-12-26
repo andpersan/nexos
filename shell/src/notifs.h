@@ -17,8 +17,9 @@ signals:
     Q_SCRIPTABLE void ActionInvoked(uint id, const QString &key);
     void posted(const QVariantMap &n);
     void withdrawn(uint id);
+    void chosen(uint id, const QString &key);
 public:
-    Q_INVOKABLE void invoke(uint id, const QString &key) { emit ActionInvoked(id, key); emit NotificationClosed(id, 2); }
+    Q_INVOKABLE void invoke(uint id, const QString &key) { emit ActionInvoked(id, key); emit chosen(id, key); emit NotificationClosed(id, 2); }
     Q_INVOKABLE void dismiss(uint id) { emit NotificationClosed(id, 2); }
 private:
     uint m_next = 1;

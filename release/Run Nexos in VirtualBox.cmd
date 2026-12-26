@@ -60,6 +60,8 @@ findstr /c:"paused" "%SUM%" >nul
 if not errorlevel 1 goto already
 
 :drives
+rem lets Nesu, the assistant, hear you
+VBoxManage modifyvm "Nexos" --audio-enabled on --audio-in on >nul 2>&1
 VBoxManage showvminfo "Nexos" --machinereadable > "%INFO%" 2>nul
 findstr /b /c:"storagecontrollername" "%INFO%" >nul
 if not errorlevel 1 goto havectl

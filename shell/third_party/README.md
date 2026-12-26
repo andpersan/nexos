@@ -1,0 +1,1 @@
+`sherpa-onnx/c-api.h` is from [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 1.13.8, copyright Xiaomi Corporation, licensed under Apache 2.0. Only this header is used to build Nexos; the library itself is downloaded when somebody turns on Nesu's voice.

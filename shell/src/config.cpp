@@ -22,7 +22,7 @@ QVariantMap Config::defaults()
         {"cornerTL", "overview"}, {"cornerTR", "none"}, {"cornerBL", "none"}, {"cornerBR", "none"},
         {"widgets", QVariantList{}}, {"widgetNote", ""}, {"widgetGlass", true},
         {"kbLayout", ""}, {"naturalScroll", true}, {"mouseNatural", false}, {"tapToClick", true}, {"pointerSpeed", 0.0},
-        {"lockAfter", 10}, {"screenOffAfter", 15}, {"displays", QVariantMap{}}, {"updateAlerts", true}, {"welcomeDone", false},
+        {"lockAfter", 10}, {"screenOffAfter", 15}, {"displays", QVariantMap{}}, {"updateAlerts", true}, {"nesu", true}, {"nesuHey", false}, {"nesuSpeak", true}, {"nesuSpeed", 1.0}, {"nesuMic", ""}, {"nesuOwn", QVariantList{}}, {"nesuCity", ""}, {"nesuUnits", "auto"}, {"barNesu", true}, {"nesuMet", false}, {"phone", false}, {"phoneAlerts", true}, {"welcomeDone", false},
     };
 }
 

@@ -31,6 +31,21 @@ UPDATES
 -------
 Nexos tells you when a new version is out. Install it in Settings > Updates.
 
+NESU, THE ASSISTANT
+-------------------
+Click its icon at the top right or press Super+N and type or say what you
+want. To call it by name, turn on "Hey Nesu" in Settings > Nesu. It downloads
+its voice once (about 135 MB). What you say never leaves the computer.
+In VirtualBox: Devices > Audio > Audio Input has to be ticked.
+
+CALLING AND TEXTING
+-------------------
+Settings > Phone links your phone, and calls and texts go through your own
+number. Android: install the free app KDE Connect on the phone, same Wi-Fi.
+iPhone or Android: over Bluetooth.
+In VirtualBox the phone can only find Nexos after Devices > Network >
+Network Settings > Attached to: Bridged Adapter.
+
 ANDROID APPS
 ------------
 Settings > Android Apps > Set up Android. It downloads about 1 GB and needs
@@ -48,6 +63,7 @@ HANDY KEYS (Super is the Windows key)
 -------------------------------------
 Super+Space  search            Super+A    all apps
 Super+Tab    all windows       Alt+Tab    switch window
+Super+N      Nesu              Super+T    terminal
 Super+Q      close             Super+M    minimize
 Super+arrows half screen       Super+L    lock
 Super+Shift+4  picture of part of the screen

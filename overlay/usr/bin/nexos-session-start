@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs once the window manager is up
 nexos-fill-screen
-V="WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_DATA_DIRS WAYFIRE_SOCKET MOZ_ENABLE_WAYLAND QT_QPA_PLATFORMTHEME ELECTRON_OZONE_PLATFORM_HINT XCURSOR_THEME XCURSOR_SIZE PATH NEXOS_GPU NEXOS_SOFT NEXOS_FALLBACK"
+V="WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_DATA_DIRS WAYFIRE_SOCKET MOZ_ENABLE_WAYLAND QT_QPA_PLATFORMTHEME ELECTRON_OZONE_PLATFORM_HINT XCURSOR_THEME XCURSOR_SIZE PATH NEXOS_GPU NEXOS_SOFT NEXOS_VM NEXOS_FALLBACK"
 dbus-update-activation-environment --systemd $V 2>/dev/null
 nexos apply; xdg-user-dirs-update 2>/dev/null
 for a in /usr/lib/x86_64-linux-gnu/polkit-mate/polkit-mate-authentication-agent-1 /usr/libexec/polkit-mate-authentication-agent-1; do [ -x $a ] && { $a & break; }; done

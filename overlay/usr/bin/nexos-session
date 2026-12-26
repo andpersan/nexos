@@ -32,7 +32,7 @@ GPU=$(nexos probe-gl 2>/dev/null)
 case "$GPU" in ""|none|*llvmpipe*|*softpipe*) SOFT=1;; *) SOFT=0;; esac
 grep -qw nexos.safe /proc/cmdline && SAFE=1 || SAFE=0
 [ $CARD = 1 ] || SAFE=1
-export NEXOS_GPU="$GPU" NEXOS_SOFT=$SOFT
+export NEXOS_GPU="$GPU" NEXOS_SOFT=$SOFT NEXOS_VM="$VM"
 echo "$(nexos --version)  driver: ${DRV:-none}  graphics: ${GPU:-none}  virtual machine: ${VM:-no}  simple: $SAFE  screen: ${NEXOS_MODES:-automatic}"
 
 leftovers() { for p in nexos-session-start "nexos shell" "swayidle -w" "nexos-updates watch" polkit-mate-authentication-agent; do pkill -u "$(id -u)" -f "$p"; done; }

@@ -15,7 +15,7 @@ Architecture: amd64
 Maintainer: Nexos <nexos@localhost>
 Section: x11
 Priority: optional
-Depends: $(cat build/shlibs), $Q, wayfire (>= 0.9), wayfire (<< 0.10), labwc, xinit, xserver-xorg-core, xserver-xorg-legacy, xserver-xorg-video-fbdev, xserver-xorg-input-libinput, greetd, plymouth, plymouth-label, swaylock, swayidle, grim, slurp, wl-clipboard, wtype, wlr-randr, wlsunset, jq, playerctl, brightnessctl, network-manager, pulseaudio-utils, wireplumber, pipewire-bin, foot, thunar, libnotify-bin, fonts-inter, fonts-jetbrains-mono, adwaita-icon-theme, mate-polkit, xdg-user-dirs, xdg-utils, flatpak, curl
+Depends: $(cat build/shlibs), $Q, wayfire (>= 0.9), wayfire (<< 0.10), labwc, xinit, xserver-xorg-core, xserver-xorg-legacy, xserver-xorg-video-fbdev, xserver-xorg-input-libinput, greetd, plymouth, plymouth-label, swaylock, swayidle, grim, slurp, wl-clipboard, wtype, wlr-randr, wlsunset, jq, playerctl, brightnessctl, network-manager, pulseaudio-utils, wireplumber, pipewire-bin, libspa-0.2-bluetooth, bluez, bluez-obexd, openssl, python3, foot, thunar, libnotify-bin, fonts-inter, fonts-jetbrains-mono, adwaita-icon-theme, mate-polkit, xdg-user-dirs, xdg-utils, flatpak, curl
 Description: The Nexos desktop
  Menu bar, dock, launcher, search, control center, settings, store and window effects.
 C

@@ -16,6 +16,14 @@ More help is in [README.txt](release/README.txt).
 
 Pick a look in **Settings > Appearance** to change the whole desktop at once, or change each part yourself: dock, menu bar, windows, colors, wallpapers, widgets and screen corners. **Ctrl + Shift + Esc** opens the Task Manager.
 
+## Nesu and your phone
+
+**Nesu** is the assistant. Click its icon in the menu bar, press **Super + N**, or turn on **Settings > Nesu > "Hey Nesu"** and just say it. It opens apps, changes settings, sets timers and reminders, answers questions, and calls and texts for you. Speech is understood on the computer itself; only questions for the web, the weather and the Store go out, as text.
+
+**Settings > Phone** links your phone, so you can call and text with your own number. Android links over Wi-Fi with the free app [KDE Connect](https://kdeconnect.kde.org); iPhone and Android can link over Bluetooth.
+
+In VirtualBox, Nesu needs **Devices > Audio > Audio Input**, and a phone needs **Devices > Network > Network Settings > Attached to: Bridged Adapter**.
+
 ## Updates
 
 Nexos looks for new versions here and tells you when there's one. Install it in **Settings > Updates**. Every update is signed, and Nexos refuses anything that isn't.
@@ -30,7 +38,7 @@ GitHub then builds the disc, puts it under Releases, and sends the update to eve
 
 | Folder | What's in it |
 | --- | --- |
-| `shell/` | Menu bar, dock, launcher, search, settings and store (C++ and QML) |
+| `shell/` | Menu bar, dock, launcher, search, settings, store, Nesu and Phone (C++ and QML). What Nesu understands is in `shell/qml/shell/nesu.js` |
 | `wayfire-plugins/` | Window title bars and the open, close and minimize animations (C++) |
 | `assets/` | Programs that draw the icons, wallpapers and boot animation, and make the sounds |
 | `overlay/` | Files that go into the system as they are, sent with every update |
@@ -48,4 +56,4 @@ sudo scripts/build-iso.sh    # makes out/Nexos.iso
 
 ## What it's made of
 
-Nexos's own code, icons, wallpapers and sounds were made for this project. It's built on Debian 13 and includes Wayfire, Firefox ESR, Waydroid, Thunar and many other open-source programs under their own licences. The window effects in `wayfire-plugins/` build on Wayfire, which uses the MIT licence.
+Nexos's own code, icons, wallpapers and sounds were made for this project. It's built on Debian 13 and includes Wayfire, Firefox ESR, Waydroid, Thunar and many other open-source programs under their own licences. The window effects in `wayfire-plugins/` build on Wayfire, which uses the MIT licence. Nesu's voice isn't part of Nexos: it's downloaded when you turn it on, and is made of [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0), NVIDIA's Parakeet speech recognition (CC BY 4.0), Silero VAD (MIT), the Piper voice "Kristin" and eSpeak NG (GPL). `shell/third_party` holds the one header needed to use it.

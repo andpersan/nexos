@@ -134,3 +134,25 @@ SYM={
 "play":'<path d="M7 4.500l12 7.500-12 7.500z" fill="#000"/>',"pause":'<path d="M8 5v14M16 5v14"/>',"next":'<path d="M5 5l9 7-9 7z" fill="#000"/><path d="M18 5v14"/>',"prev":'<path d="M19 5l-9 7 9 7z" fill="#000"/><path d="M6 5v14"/>',"user":'<circle cx="12" cy="8" r="4"/><path d="M4.500 20.500c0-4 3-6.500 7.500-6.500s7.500 2.500 7.500 6.500"/>',"gauge":'<path d="M4.500 18a9 9 0 1 1 15 0M12 14l4-5"/>',"trash":'<path d="M4 6.500h16M9 6.500V4h6v2.500M6 6.500l1 14h10l1-14"/>',"folder":'<path d="M3 7a2 2 0 0 1 2-2h4l2 2.500h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',"cursor":'<path d="M5 3l14 8.500-6.300 1.200L9.500 19z"/>',"grid":'<rect x="4" y="4" width="6.500" height="6.500" rx="1.800"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.800"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.800"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.800"/>'}
 for n,b in SYM.items(): open(f"{OUT}/sym/{n}.svg","w").write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><g fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{b}</g></svg>')
 print(len(os.listdir(OUT+"/apps")),"apps",len(SYM),"symbols")
+
+# --- for Nesu and the Phone app
+O=OUT+"/sym/"
+def w(n,g,fill=False): open(O+n+".svg","w").write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><g '+('fill="#000" stroke="none"' if fill else 'fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"')+'>'+g+'</g></svg>')
+H='M6.8 3.6 8.9 3.2a1.4 1.4 0 0 1 1.5 .8l1 2.3a1.4 1.4 0 0 1-.4 1.6L9.6 9.100a11.500 11.500 0 0 0 5.300 5.300l1.200-1.400a1.400 1.400 0 0 1 1.600-.4l2.300 1a1.400 1.400 0 0 1 .8 1.500l-.4 2.100a2 2 0 0 1-2 1.600C10.900 18.800 5.200 13.100 5.200 5.600a2 2 0 0 1 1.600-2z'
+w("call",f'<path d="{H}"/>')
+w("hangup",f'<path transform="translate(12 13.500) rotate(135) translate(-12.500 -11.500)" d="{H}"/>')
+w("send",'<path d="M12 19.500V5M5.800 11 12 4.800l6.200 6.200"/>')
+w("keypad","".join(f'<circle cx="{x}" cy="{y}" r="1.500"/>' for x in(6,12,18) for y in(4.500,9.500,14.500))+'<circle cx="12" cy="19.500" r="1.500"/>',True)
+w("erase",'<path d="M9 5h9.500A2.500 2.500 0 0 1 21 7.500v9a2.500 2.500 0 0 1-2.500 2.500H9l-6-7zM11.500 9.500l5 5M16.500 9.500l-5 5"/>')
+w("cloud",'<path d="M7 18.500a4.300 4.300 0 0 1-.5-8.570A5.700 5.700 0 0 1 17.500 9.200a4.700 4.700 0 0 1-.3 9.300z"/>')
+w("rain",'<path d="M7 14.500a4 4 0 0 1-.4-7.970A5.500 5.500 0 0 1 17.300 6a4.300 4.300 0 0 1 0 8.500M8.500 17l-1 3M12.500 17l-1 3M16.500 17l-1 3"/>')
+w("snow",'<path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M9.800 4.500 12 6.500l2.200-2M9.800 19.500l2.200-2 2.200 2"/>')
+w("storm",'<path d="M7 14.500a4 4 0 0 1-.4-7.970A5.500 5.500 0 0 1 17.300 6a4.300 4.300 0 0 1 .2 8.500M12.500 11l-3 5h4l-3 5"/>')
+w("alarm",'<circle cx="12" cy="13" r="7.500"/><path d="M12 9v4.200l2.800 1.600M4 6.500l3-2.700M20 6.500l-3-2.700M6.500 19.500 5 21M17.500 19.500 19 21"/>')
+w("timer",'<circle cx="12" cy="13.500" r="7.500"/><path d="M12 13.500V9.500M9.500 3h5M12 3v3M18 7.500l1.300-1.300"/>')
+w("edit",'<path d="M19.500 12.500V17A2.500 2.500 0 0 1 17 19.500H7A2.500 2.500 0 0 1 4.500 17V7A2.500 2.500 0 0 1 7 4.500h4.500M10 14l.5-2.800L18 3.700l2.300 2.300-7.500 7.500z"/>')
+w("nesu",'<circle cx="12" cy="12" r="9"/><path d="M8.200 10.500v3M12 7.800v8.400M15.800 10.500v3"/>')
+hs="M150 128c14-10 36-8 46 8l30 50c9 15 5 34-9 45l-24 19c22 44 55 77 99 99l19-24c11-14 30-18 45-9l50 30c16 10 18 32 8 46l-22 30c-13 18-36 25-57 18C228 404 118 294 82 187c-7-21 0-44 18-57z"
+tile("nexos-phone","#4fe3a8","#0f9f83",f'<g transform="translate(30 18) scale(.86)">{sh(f"""<path d="{hs}" fill="#0a4a40"/>""",10,.22)}<path d="{hs}" fill="#fff"/></g><g transform="translate(272 104)"><path d="M26 0h108a26 26 0 0 1 26 26v52a26 26 0 0 1-26 26H72l-34 30v-30H26A26 26 0 0 1 0 78V26A26 26 0 0 1 26 0z" fill="#fff" opacity=".94"/><circle cx="44" cy="52" r="10" fill="#12a386"/><circle cx="80" cy="52" r="10" fill="#12a386"/><circle cx="116" cy="52" r="10" fill="#12a386"/></g>')
+def glow(i,c,o=1): return f'<radialGradient id="{i}"><stop offset="0" stop-color="{c}" stop-opacity="{o}"/><stop offset="1" stop-color="{c}" stop-opacity="0"/></radialGradient>'
+tile("nexos-nesu","#2a2f4a","#121528",'<circle cx="256" cy="256" r="188" fill="url(#h)"/><g clip-path="url(#o)"><circle cx="256" cy="256" r="150" fill="#4a5ff0"/><circle cx="356" cy="200" r="150" fill="url(#m)"/><circle cx="170" cy="330" r="160" fill="url(#v)"/><circle cx="190" cy="170" r="130" fill="url(#r)"/><circle cx="320" cy="350" r="130" fill="url(#s)"/><ellipse cx="214" cy="164" rx="82" ry="40" fill="#fff" opacity=".28" transform="rotate(-24 214 164)"/></g><circle cx="256" cy="256" r="146" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="7"/>',glow("h","#7a8bff",.45)+glow("m","#18e0b2")+glow("v","#8a54f5")+glow("r","#ff5c8c",.95)+glow("s","#5ac8ff")+'<clipPath id="o"><circle cx="256" cy="256" r="150"/></clipPath>')

@@ -1,4 +1,4 @@
-- Fixed Nexos sometimes freezing at the start of the startup animation in VirtualBox.
-- Apps you install from the Store show up in Apps and search right away.
-- Since 1.3: Nexos rests when nothing is happening, and its apps open faster and use much less memory.
-- Since 1.3: a new Task Manager (Ctrl + Shift + Esc), one-click looks, a dock for any side, widgets, new wallpapers and many more settings.
+- Meet Nesu, your assistant. Click its icon at the top or press Super + N, and ask it to open apps, change settings, set timers, alarms and reminders, write notes, look things up, tell the weather, or set up your computer with you.
+- Say "Hey Nesu" and just talk. Turn it on in Settings > Nesu. It gets its voice once (about 135 MB), then understands you without sending your voice anywhere.
+- Call and text your friends with your own number. Link your phone in Settings > Phone: Android over Wi-Fi with the free app KDE Connect, iPhone or Android over Bluetooth.
+- A new Phone app with your messages, calls and contacts. Nesu can use it too: "Text Mom I'm on my way".

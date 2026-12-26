@@ -1,6 +1,6 @@
 # --- core
 linux-image-amd64 live-boot live-boot-initramfs-tools systemd-sysv systemd-timesyncd dbus dbus-user-session sudo locales
-keyboard-configuration console-setup tzdata ca-certificates curl less nano bash-completion kmod udev pciutils usbutils file
+keyboard-configuration console-setup tzdata ca-certificates openssl curl less nano bash-completion kmod udev pciutils usbutils file
 unzip zip 7zip xz-utils zstd jq procps psmisc systemd-zram-generator libpam-systemd
 # --- network
 network-manager wpasupplicant iproute2 iputils-ping wireless-regdb rfkill nftables iptables
@@ -10,7 +10,7 @@ firmware-misc-nonfree firmware-nvidia-graphics firmware-sof-signed intel-microco
 # --- graphics + sound
 xserver-xorg-core xserver-xorg-legacy xserver-xorg-video-fbdev xserver-xorg-input-libinput xinit
 libgl1-mesa-dri libegl1 libgles2 mesa-vulkan-drivers mesa-va-drivers xwayland wayfire labwc
-pipewire pipewire-pulse pipewire-alsa wireplumber alsa-ucm-conf libspa-0.2-bluetooth rtkit pulseaudio-utils bluez
+pipewire pipewire-pulse pipewire-alsa wireplumber alsa-ucm-conf libspa-0.2-bluetooth rtkit pulseaudio-utils bluez bluez-obexd
 # --- desktop plumbing
 greetd polkitd pkexec mate-polkit xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-wlr xdg-utils xdg-user-dirs
 upower playerctl power-profiles-daemon brightnessctl swayidle swaylock grim slurp wl-clipboard wtype wlr-randr wlsunset libnotify-bin dconf-cli
