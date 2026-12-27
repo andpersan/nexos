@@ -1,0 +1,25 @@
+name: Share a look or a wallpaper
+description: Your colors, dock, windows and wallpaper, for everybody.
+title: "Look: "
+body:
+  - type: input
+    id: name
+    attributes: {label: Name, placeholder: Midnight City}
+    validations: {required: true}
+  - type: input
+    id: sum
+    attributes: {label: In one sentence, placeholder: Dark, purple and quiet}
+    validations: {required: true}
+  - type: textarea
+    id: look
+    attributes: {label: Look code, description: "From Settings › Appearance › Share. Leave it empty for only a wallpaper."}
+  - type: textarea
+    id: paper
+    attributes: {label: Wallpaper, description: "Drop the picture in here, 1920 × 1080 or bigger."}
+  - type: checkboxes
+    id: ok
+    attributes:
+      label: Before you send it
+      options:
+        - {label: "I made the picture, or I'm allowed to share it.", required: true}
+        - {label: "It's fine for all ages.", required: true}

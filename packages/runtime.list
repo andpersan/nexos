@@ -24,7 +24,7 @@ fonts-inter fonts-jetbrains-mono fonts-noto-color-emoji fonts-droid-fallback fon
 # --- apps
 firefox-esr thunar thunar-volman thunar-archive-plugin tumbler gvfs gvfs-backends gvfs-fuse file-roller foot mousepad ristretto celluloid
 # --- app compatibility
-flatpak libfuse2t64 fuse3 lxc dnsmasq-base python3 python3-gi python3-dbus gir1.2-gtk-3.0
+flatpak bubblewrap libfuse2t64 fuse3 lxc dnsmasq-base python3 python3-gi python3-dbus gir1.2-gtk-3.0
 # --- installer
 calamares os-prober grub-efi-amd64 grub-efi-amd64-signed grub-pc-bin shim-signed efibootmgr parted dosfstools e2fsprogs btrfs-progs ntfs-3g
 squashfs-tools rsync cryptsetup cryptsetup-initramfs

@@ -1,0 +1,7 @@
+#!/bin/sh
+# A fresh, empty home folder for the guest. Started by the system when the guest signs in, and once more when they leave.
+[ "$(id -u)" = 0 ] || exit 1; U=$(id -u guest 2>/dev/null) || exit 0; H=/home/guest
+[ "$1" = gone ] && { pkill -KILL -u "$U"; sleep .3; }
+rm -rf --one-file-system "$H"; rm -rf /var/tmp/flatpak-cache-guest; find /tmp /var/tmp /dev/shm -xdev -user guest -delete 2>/dev/null
+[ "$1" = gone ] && exit 0
+cp -a /etc/skel "$H" && mkdir -p "$H/.config/nexos" && printf '{"welcomeDone":true,"nesuMet":true,"lockAfter":0}\n' > "$H/.config/nexos/settings.json"; chown -hR guest: "$H"; chmod 700 "$H"; exit 0

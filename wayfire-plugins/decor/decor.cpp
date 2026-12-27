@@ -14,6 +14,14 @@
 #include <wayfire/plugin.hpp>
 #include <wayfire/plugins/common/cairo-util.hpp>
 #include <wayfire/plugins/common/simple-texture.hpp>
+#include <wayfire/plugins/common/shared-core-data.hpp>
+#include <wayfire/plugins/ipc/ipc-method-repository.hpp>
+#include <wayfire/seat.hpp>
+#include <wayfire/idle.hpp>
+#include <wayfire/view.hpp>
+#include <chrono>
+#include <map>
+#include <memory>
 #include <wayfire/scene-input.hpp>
 #include <wayfire/scene-operations.hpp>
 #include <wayfire/scene-render.hpp>
@@ -652,6 +660,63 @@ class nexos_decor : public wf::plugin_interface_t
     wf::signal::connection_t<wf::output_added_signal> on_output =
         [=] (wf::output_added_signal *ev) { watch_output(ev->output); };
 
+    // Game Mode's frame counter: how many new pictures the focused window hands over per second. It only counts while somebody asks.
+    struct counted_t { wf::wl_listener_wrapper commit, gone; int n = 0; bool dead = false; };
+    std::map<wlr_surface*, std::unique_ptr<counted_t>> counted;
+    std::weak_ptr<wf::view_interface_t> counted_view;
+    std::chrono::steady_clock::time_point counted_at;
+    double counted_last = -1;
+    wf::wl_timer<false> counted_stop;
+    wf::shared_data::ref_ptr_t<wf::ipc::method_repository_t> ipc;
+
+    static void count_one(wlr_surface *f, int, int, void *data)
+    {
+        auto self = static_cast<nexos_decor*>(data);
+        if (self->counted.count(f)) { return; }
+        auto c = std::make_unique<counted_t>();
+        auto p = c.get();
+        p->commit.set_callback([p, f] (void*) { if (f->current.committed & WLR_SURFACE_STATE_BUFFER) { p->n++; } });
+        p->gone.set_callback([p] (void*) { p->dead = true; p->commit.disconnect(); p->gone.disconnect(); });
+        p->commit.connect(&f->events.commit);
+        p->gone.connect(&f->events.destroy);
+        self->counted[f] = std::move(c);
+    }
+
+    // keeps the screen on while a game runs: a controller doesn't count as the mouse
+    std::unique_ptr<wf::idle_inhibitor_t> awake;
+    wf::ipc::method_callback on_awake = [=] (nlohmann::json d) -> nlohmann::json
+    {
+        bool on = d.is_object() && d.contains("on") && d["on"].is_boolean() && d["on"].get<bool>();
+        if (on != (awake != nullptr)) { awake = on ? std::make_unique<wf::idle_inhibitor_t>() : nullptr; }
+        return {{"result", "ok"}};
+    };
+
+    wf::ipc::method_callback on_fps = [=] (nlohmann::json) -> nlohmann::json
+    {
+        nlohmann::json r = {{"result", "ok"}, {"fps", -1}, {"app", ""}};
+        auto v = wf::get_core().seat->get_active_view();
+        auto now = std::chrono::steady_clock::now();
+        if (!v || !v->get_wlr_surface()) { counted.clear(); return r; }
+        r["app"] = v->get_app_id();
+        double secs = std::chrono::duration<double>(now - counted_at).count();
+        if ((counted_view.lock().get() == v.get()) && !counted.empty() && (secs <= 0.2)) { r["fps"] = counted_last; return r; }
+        if ((counted_view.lock().get() == v.get()) && !counted.empty() && (secs < 5))
+        {
+            int best = 0; // a window can be made of several pictures: the busiest one is the game
+            for (auto& [f, c] : counted) { best = std::max(best, c->n); }
+            r["fps"] = counted_last = best / secs;
+        }
+
+        if (counted_view.lock().get() != v.get()) { counted.clear(); }
+        for (auto it = counted.begin(); it != counted.end();) { if (it->second->dead) { it = counted.erase(it); } else { it->second->n = 0; ++it; } }
+        counted_view = v->weak_from_this();
+        counted_at = now;
+        wlr_surface_for_each_surface(v->get_wlr_surface(), count_one, this);
+        counted_stop.disconnect();
+        counted_stop.set_timeout(6000, [=] () { counted.clear(); });
+        return r;
+    };
+
     void watch_output(wf::output_t *o)
     {
         if (software && !o->has_data<finish_frames_t>()) { o->store_data(std::make_unique<finish_frames_t>(o)); }
@@ -682,10 +747,16 @@ class nexos_decor : public wf::plugin_interface_t
         opts.active.set_callback(restyle);
         opts.text.set_callback(restyle);
         for (auto& v : wf::get_core().get_all_views()) { update(v); }
+        ipc->register_method("nexos/fps", on_fps);
+        ipc->register_method("nexos/awake", on_awake);
     }
 
     void fini() override
     {
+        ipc->unregister_method("nexos/fps");
+        ipc->unregister_method("nexos/awake");
+        awake.reset();
+        counted.clear();
         for (auto o : wf::get_core().output_layout->get_outputs()) { o->erase_data<finish_frames_t>(); }
         for (auto& v : wf::get_core().get_all_views())
         {

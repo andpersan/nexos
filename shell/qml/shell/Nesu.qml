@@ -35,7 +35,7 @@ Window {
     onLockedChanged: if (locked) { if (!ringing) hide(); voice.stop() } else wake.restart()
     property string zone: ""
     readonly property bool voiceOn: voice.installed
-    readonly property bool waiting: Config.nesu !== false && Config.nesuHey === true && voice.installed && !locked && !shell.busyCalling
+    readonly property bool waiting: Config.nesu !== false && Config.nesuHey === true && voice.installed && !locked && !shell.busyCalling && !shell.gaming   // listening all the time costs speed a game could use
     readonly property string home: Sys.home + "/.local/share/nexos"
     LS.Window.layer: LS.Window.LayerOverlay
     LS.Window.anchors: LS.Window.AnchorTop | LS.Window.AnchorRight
@@ -203,6 +203,8 @@ Window {
     function info(k) {
         if (k === "disk") Sys.run(["df", "-B1", "--output=avail,size", Sys.home], (c, o) => { const n = (o.split("\n")[1] || "").trim().split(/\s+/); tell("You have " + Math.round(n[0] / 1e9) + " GB free of " + Math.round(n[1] / 1e9) + " GB.") })
         else if (k === "memory") Sys.run(["sh", "-c", "awk '/MemTotal/{t=$2}/MemAvailable/{a=$2}END{print t, a}' /proc/meminfo"], (c, o) => { const n = o.trim().split(" "); tell("This computer has " + (n[0] / 1048576).toFixed(1).replace(/\.0$/, "") + " GB of memory, and " + (n[1] / 1048576).toFixed(1) + " GB of it is free.", null, ["Open Task Manager"]) })
+        else if (k === "usage") { const d = shell.usage.d, l = d ? Object.keys(d.apps).map(a => [d.apps[a], (d.names || {})[a] || a]).sort((a, b) => b[0] - a[0]) : [], sum = l.reduce((a, x) => a + x[0], 0), sp = s => { const m = Math.max(1, Math.round(s / 60)), h = Math.floor(m / 60); return (h ? h + (h === 1 ? " hour" : " hours") + (m % 60 ? " and " : "") : "") + (m % 60 || !h ? m % 60 + (m % 60 === 1 ? " minute" : " minutes") : "") }
+            tell(Config.usage === false ? "I don't keep track of that. You can turn it on under Screen Time." : sum < 60 ? "Not even a minute yet today." : "You've been here for " + sp(sum) + " today" + (l.length > 1 && l[0][0] > 120 ? ", most of it in " + l[0][1] + "." : "."), null, ["Open screen time"]) }
         else if (k === "ip") Sys.run(["sh", "-c", "ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.*src \\([0-9.]*\\).*/\\1/p'"], (c, o) => { const i = o.trim(); tell(i ? "Your address on this network is " + i + "." : "You're not connected to a network.") })
         else if (k === "net") Sys.run(["nmcli", "networking", "connectivity", "check"], (c, o) => { const s = o.trim(), n = Sys.net.name || (Sys.net.type === "ethernet" ? "a cable" : ""); tell(s === "full" ? "Yes, you're online" + (n ? " through " + n : "") + "." : s === "none" ? "You're not connected." : "You're connected" + (n ? " to " + n : "") + ", but the internet isn't answering.") }) }
     // Up to 1.4, notes and the shopping list were plain files in Documents. They move into the apps; the old list is kept next to Nesu's data.

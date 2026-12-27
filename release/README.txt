@@ -43,6 +43,23 @@ start it, and get back only what you tick.
 If Windows shows a blue warning, click "More info", then "Run anyway".
 In VirtualBox: Devices > USB, then tick the stick.
 
+GAMES
+-----
+Games shows everything you can play, also from Steam, Epic and GOG. When a game
+is in front, Game Mode starts by itself. Super+G switches it by hand.
+
+MAKE AN APP, SHARE AN APP
+-------------------------
+App Maker builds games and small apps without code. Finish > Put it into Apps
+keeps it, Finish > Send it to the Store shares it. For anything else you made,
+open Store > Send yours in. You need a free GitHub account for that. Every app
+is checked, and a person says yes before it shows up.
+
+SEVERAL PEOPLE
+--------------
+Settings > Users adds people and a guest. Settings > Screen Time shows how long
+each app was used and sets limits and a bedtime for children.
+
 BACKUPS AND PASSWORDS
 ---------------------
 Backups saves your files to another drive by itself while it's plugged in.

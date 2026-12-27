@@ -1,0 +1,49 @@
+name: Send in an app
+description: You made an app or a game? Put it into the Nexos Store.
+title: "App: "
+body:
+  - type: markdown
+    attributes:
+      value: "Fill this in and press the green button. A check looks at it within a few minutes and answers below. After that, a person decides."
+  - type: input
+    id: name
+    attributes: {label: Name, placeholder: Sky Hopper}
+    validations: {required: true}
+  - type: input
+    id: sum
+    attributes: {label: In one sentence, placeholder: Jump from cloud to cloud and don't look down}
+    validations: {required: true}
+  - type: textarea
+    id: desc
+    attributes: {label: About it, description: "What can people do with it? For games, say which keys to use."}
+  - type: textarea
+    id: file
+    attributes:
+      label: File or link
+      description: "Drop a .zip in here (up to 25 MB), or paste a link to the file. It can be an AppImage, a .zip with a Linux or Windows program or a web page (index.html) in it, an .exe, an .apk, or something from App Maker. A link to a website works too."
+    validations: {required: true}
+  - type: input
+    id: start
+    attributes: {label: Which file starts it, description: "Only for a .zip with more than one program in it.", placeholder: SkyHopper.x86_64}
+  - type: input
+    id: ver
+    attributes: {label: Version, placeholder: "1.0"}
+  - type: input
+    id: cat
+    attributes: {label: Kind, description: "Games, Chat & Web, Music & Video, Art & Design, Coding, Work & School or Tools", placeholder: Games}
+  - type: textarea
+    id: icon
+    attributes: {label: Icon, description: "Drop a square picture in here, 256 × 256 is best."}
+  - type: textarea
+    id: shots
+    attributes: {label: Pictures, description: "Drop up to 4 pictures of the app in here."}
+  - type: input
+    id: site
+    attributes: {label: Website, placeholder: "https://"}
+  - type: checkboxes
+    id: ok
+    attributes:
+      label: Before you send it
+      options:
+        - {label: "I made this, or I'm allowed to share it.", required: true}
+        - {label: "It's fine for all ages, and it does nothing behind people's backs.", required: true}

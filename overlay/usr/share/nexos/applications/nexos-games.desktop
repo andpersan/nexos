@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Games
+Comment=All your games in one place
+Exec=nexos games
+Icon=nexos-games
+Categories=Game;
+Keywords=play;steam;roblox;minecraft;library;controller;
+StartupWMClass=org.nexos.games

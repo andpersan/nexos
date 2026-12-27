@@ -1,0 +1,16 @@
+[Unit]
+Description=Nexos screen time for children
+After=systemd-logind.service
+
+[Service]
+ExecStart=/usr/libexec/nexos-people
+Restart=always
+RestartSec=5
+Nice=5
+ProtectSystem=strict
+ReadWritePaths=/var/lib/nexos /run
+StateDirectory=nexos
+NoNewPrivileges=no
+
+[Install]
+WantedBy=multi-user.target

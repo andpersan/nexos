@@ -36,7 +36,7 @@ in_ bash -euc '
   sed -i "s/^# *\(en_US.UTF-8\)/\1/" /etc/locale.gen; locale-gen >/dev/null; echo "LANG=en_US.UTF-8" > /etc/default/locale; ln -sf /usr/share/zoneinfo/America/Chicago /etc/localtime; echo America/Chicago > /etc/timezone
   printf "XKBMODEL=\"pc105\"\nXKBLAYOUT=\"us\"\nXKBVARIANT=\"\"\nXKBOPTIONS=\"\"\nBACKSPACE=\"guess\"\n" > /etc/default/keyboard
   # the live user; the installer deletes it again
-  id nexos >/dev/null 2>&1 || useradd -m -s /bin/bash -c "Nexos" -G sudo,audio,video,plugdev,netdev,render,input,cdrom nexos; rm -rf /home/nexos; cp -a /etc/skel /home/nexos; chown -R nexos:nexos /home/nexos; echo "nexos:live" | chpasswd; passwd -l root >/dev/null
+  id nexos >/dev/null 2>&1 || useradd -m -s /bin/bash -c "Nexos" -G sudo,audio,video,plugdev,netdev,render,cdrom nexos; rm -rf /home/nexos; cp -a /etc/skel /home/nexos; chown -R nexos:nexos /home/nexos; echo "nexos:live" | chpasswd; passwd -l root >/dev/null
   mkdir -p /etc/sudoers.d /etc/polkit-1/rules.d; echo "nexos ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/nexos-live; chmod 440 /etc/sudoers.d/nexos-live
   for d in /usr/lib/os-release /etc/issue; do dpkg-divert --quiet --add --rename --divert $d.debian $d; done
   cp /usr/lib/nexos/os-release /usr/lib/os-release; ln -sf ../usr/lib/os-release /etc/os-release; echo "Nexos \\n \\l" > /etc/issue; : > /etc/motd

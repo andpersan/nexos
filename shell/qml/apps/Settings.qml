@@ -3,14 +3,16 @@ import QtQuick.Layouts
 import QtQuick.Controls.Basic
 import Nexos.Native
 import "../common"
+import "../settings"
 AppWindow {
     id: win
     width: 900; height: 640; minimumWidth: 720; minimumHeight: 460; title: "Settings"
     property string page: Args[0] || "look"
     readonly property var pages: [["network", "Network", "wifi", "#2F7DF6"], ["bluetooth", "Bluetooth", "bluetooth", "#2F7DF6"], [],
-        ["look", "Appearance", "palette", "#7A5CF5"], ["wallpaper", "Wallpaper", "image", "#12A98A"], ["saver", "Screen Saver", "moon", "#5B3FC4"], ["dock", "Dock", "dock", "#3B4358"], ["bar", "Menu Bar", "control", "#3B4358"], ["frames", "Window Style", "window", "#2F7DF6"], ["widgets", "Widgets", "widget", "#EF9A1D"], ["motion", "Animations", "sparkle", "#E44C8A"], ["display", "Displays", "display", "#2F7DF6"], [],
+        ["look", "Appearance", "palette", "#7A5CF5"], ["wallpaper", "Wallpaper", "image", "#12A98A"], ["saver", "Screen Saver", "moon", "#5B3FC4"], ["dock", "Dock", "dock", "#3B4358"], ["bar", "Menu Bar", "control", "#3B4358"], ["frames", "Window Style", "window", "#2F7DF6"], ["widgets", "Widgets", "widget", "#EF9A1D"], ["motion", "Animations", "sparkle", "#E44C8A"], ["display", "Displays", "display", "#2F7DF6"], ["corners", "Screen Corners", "square", "#2F7DF6"], [],
         ["nesu", "Nesu", "nesu", "#7A5CF5"], ["phone", "Phone", "call", "#12A98A"], [],
-        ["android", "Android Apps", "phone", "#22A565"], ["windows", "Windows Apps", "window", "#3D63E0"], [],
+        ["android", "Android Apps", "phone", "#22A565"], ["windows", "Windows Apps", "window", "#3D63E0"], ["gaming", "Games", "game", "#E44C8A"], [],
+        ["people", "Users", "users", "#2F7DF6"], ["usage", "Screen Time", "hourglass", "#5B3FC4"], [],
         ["sound", "Sound", "volume", "#EB4D4B"], ["keyboard", "Keyboard", "keyboard", "#667085"], ["mouse", "Mouse & Touchpad", "mouse", "#667085"], ["power", "Power & Lock", "battery", "#22B573"], ["time", "Date & Time", "clock", "#EF9A1D"], [],
         ["update", "Updates", "update", "#667085"], ["shortcuts", "Shortcuts", "book", "#12A98A"], ["about", "About", "info", "#667085"]]
     Connections { target: Sys; function onMessage(t) { if (win.pages.some(p => p[0] === t)) { win.page = t; win.raise(); win.requestActivate() } } }
@@ -27,7 +29,7 @@ AppWindow {
                             MouseArea { id: sm; anchors.fill: parent; hoverEnabled: true; onClicked: win.page = si.modelData[0] } } } } } } }
     Txt { x: side.width + 26; y: 14; height: 26; font.pixelSize: 19; font.weight: Font.Bold; text: { for (const p of win.pages) if (p[0] === win.page) return p[1]; return "" } }
     Binding { target: Sys; property: "everySecond"; value: win.page === "time" }
-    Loader { id: ld; x: side.width; y: 48; width: parent.width - x; height: parent.height - y; sourceComponent: ({ network: pNet, bluetooth: pBt, look: pLook, wallpaper: pWall, saver: pSaver, dock: pDock, bar: pBar, frames: pFrames, widgets: pWidgets, motion: pMotion, display: pDisp, nesu: pNesu, phone: pPhone, android: pAndroid, windows: pWin, sound: pSound, keyboard: pKb, mouse: pMouse, power: pPower, time: pTime, update: pUpdate, shortcuts: pKeys, about: pAbout })[win.page] || pLook
+    Loader { id: ld; x: side.width; y: 48; width: parent.width - x; height: parent.height - y; sourceComponent: ({ corners: pCorners, gaming: pGaming, people: pPeople, usage: pUsage, network: pNet, bluetooth: pBt, look: pLook, wallpaper: pWall, saver: pSaver, dock: pDock, bar: pBar, frames: pFrames, widgets: pWidgets, motion: pMotion, display: pDisp, nesu: pNesu, phone: pPhone, android: pAndroid, windows: pWin, sound: pSound, keyboard: pKb, mouse: pMouse, power: pPower, time: pTime, update: pUpdate, shortcuts: pKeys, about: pAbout })[win.page] || pLook
         onLoaded: { fadeIn.restart() } NumberAnimation { id: fadeIn; target: ld; property: "opacity"; from: 0; to: 1; duration: Theme.t(180) } }
     component Page: Scroll { id: pg; pad: 24; default property alias kids: cl.data; ColumnLayout { id: cl; width: parent.width; spacing: 16 } }
     component Hint: Txt { Layout.fillWidth: true; Layout.leftMargin: 4; color: Theme.sub; font.pixelSize: 12; wrapMode: Text.WordWrap; elide: Text.ElideNone }
@@ -49,6 +51,7 @@ AppWindow {
                     Rectangle { visible: lo.modelData.own !== undefined && (lm.containsMouse || dm_.containsMouse); x: parent.width - 28; y: 8; width: 20; height: 20; radius: 10; color: "#B3000000"; Sym { anchors.centerIn: parent; name: "close"; s: 10; color: "#FFFFFF" } MouseArea { id: dm_; anchors.fill: parent; hoverEnabled: true; onClicked: Config.set("looks", Config.looks.filter((x, i) => i !== lo.modelData.own)) } } } } }
         RowLayout { spacing: 8
             Btn { visible: !lp.naming; text: "Save this look"; icon: "save"; onClicked: { lp.naming = true; ln.text = ""; ln.forceActiveFocus() } }
+            Btn { visible: !lp.naming; text: "Share it"; icon: "share"; onClicked: Sys.spawn(["nexos", "store", "share-look"]) } Btn { visible: !lp.naming; text: "More from others"; icon: "palette"; onClicked: Sys.spawn(["nexos", "store", "looks"]) }
             Field { id: ln; visible: lp.naming; implicitWidth: 200; placeholderText: "Name it"; maximumLength: 24; onAccepted: sv.clicked() }
             Btn { id: sv; visible: lp.naming; primary: true; text: "Save"; enabled: ln.text.trim() !== ""; onClicked: if (ln.text.trim()) { Config.set("looks", (Config.looks || []).concat([{ name: ln.text.trim(), set: Theme.readLook() }])); lp.naming = false } } Btn { visible: lp.naming; text: "Cancel"; onClicked: lp.naming = false } }
         Card { Row_ { text: "Dark mode"; sub: Config.darkAuto ? "On from " + win.hour(Config.darkFrom) + " to " + win.hour(Config.darkTo) : ""; Toggle { on: Theme.dark; onToggled: v => Config.set("dark", v) } }
@@ -132,6 +135,8 @@ AppWindow {
     } }
     Component { id: pBar; Page {
         Card { Pk { text: "Style"; key: "barStyle"; options: [["glass", "Glass"], ["solid", "Solid"], ["clear", "See-through"]] } Sw { text: "Show File, Edit and other menus"; key: "barMenus"; last: true } }
+        Head { text: "Live pill" }
+        Card { Sw { text: "Show what's going on"; sub: "Timers, calls, downloads, recordings and more, in the middle of the menu bar. Point at it and it opens."; key: "pill"; last: Config.pill === false } Sw { visible: Config.pill !== false; text: "Music"; sub: "What's playing, with buttons"; key: "pillMusic"; last: true } }
         Head { text: "Clock" }
         Card { Pk { text: "Place"; key: "barClock"; options: [["right", "Right"], ["center", "Middle"]] } Sw { text: "Show the date"; key: "clockDate" } Sw { text: "24-hour clock"; key: "clock24" } Sw { text: "Show seconds"; key: "clockSeconds"; last: true } }
         Head { text: "Icons" }
@@ -302,11 +307,25 @@ AppWindow {
         Card { Row_ { text: "Pointer speed"; Slide { width: 220; value: (Config.pointerSpeed + 1) / 2; onMoved: v => Config.set("pointerSpeed", Math.round((v * 2 - 1) * 20) / 20) } } Sw { text: "Natural scrolling with a mouse"; sub: "The page follows the wheel the other way round"; key: "mouseNatural"; last: true } }
         Head { text: "Touchpad" }
         Card { Sw { text: "Tap to click"; key: "tapToClick" } Sw { text: "Natural scrolling"; key: "naturalScroll"; last: true } }
-        Head { text: "Screen corners" }
-        Card { Repeater { model: [["cornerTL", "Top left"], ["cornerTR", "Top right"], ["cornerBL", "Bottom left"], ["cornerBR", "Bottom right"]]; Pk { required property var modelData; required property int index; text: modelData[1]; key: modelData[0]; last: index === 3; w_: 200; options: [["none", "Nothing"], ["overview", "Show all windows"], ["desktop", "Show the desktop"], ["launcher", "All apps"], ["search", "Search"], ["control", "Control Center"], ["monitor", "Task Manager"], ["lock", "Lock"], ["saver", "Screen saver"]] } } }
-        Hint { text: "Push the pointer into a corner for a moment to use it." }
         Hint { text: "Swipe sideways with three fingers to change desktops. Pinch with three fingers to see all windows." }
     } }
+    Component { id: pPeople; People { } }
+    Component { id: pUsage; ScreenTime { } }
+    Component { id: pGaming; Page {
+        Hint { text: "When a game is in front, Game Mode starts by itself: the computer runs at full speed, notifications wait, the screen saver stays away and Nesu stops listening." }
+        Card { Sw { text: "Game Mode"; sub: "Starts and ends by itself. Super+G switches it by hand."; key: "gameMode" } Sw { text: "Full speed"; sub: Sys.hasBattery ? "Only while it's plugged in" : ""; key: "gameSpeed" } Sw { text: "No notifications"; sub: "They wait in the list"; key: "gameQuiet"; last: true } }
+        Card { Sw { text: "Show frames per second"; sub: "With processor and memory, in a corner of the game"; key: "gameFps"; last: Config.gameFps !== true } Pk { visible: Config.gameFps === true; text: "Corner"; key: "gameFpsAt"; last: true; options: [["TL", "Top left"], ["TR", "Top right"], ["BL", "Bottom left"], ["BR", "Bottom right"]] } }
+        Card { Row_ { icon: "game"; tint: "#E44C8A"; text: "Games"; sub: "Everything you can play, in one place"; last: true; Btn { text: "Open"; onClicked: Sys.spawn(["nexos", "games"]) } } }
+        Hint { text: "Something isn't recognized as a game? Open Games, press Add and tick it." } } }
+    Component { id: pCorners; Page { id: co
+        readonly property var acts: [["none", "Nothing"], ["overview", "Show all windows"], ["desktop", "Show the desktop"], ["launcher", "All apps"], ["search", "Search"], ["control", "Control Center"], ["notes", "Notifications"], ["nesu", "Nesu"], ["note", "New note"], ["shotbar", "Screenshot"], ["clips", "Clipboard history"], ["music", "Play or pause music"], ["mute", "Mute"], ["dark", "Dark mode on or off"], ["focus", "Focus on or off"], ["game", "Game Mode on or off"], ["monitor", "Task Manager"], ["lock", "Lock"], ["saver", "Screen saver"]].concat(Apps.list.map(a => ["app:" + a.id, "Open " + a.name]))
+        component Cp: Picker { required property string at; width: 190; options: co.acts; value: Config["corner" + at]; onPicked: x => Config.set("corner" + at, x) }
+        Hint { text: "Push the pointer into a corner of the screen for a moment, and something happens." }
+        Item { Layout.fillWidth: true; implicitHeight: 250; Cp { at: "TL" } Cp { at: "TR"; anchors.right: parent.right } Cp { at: "BL"; anchors.bottom: parent.bottom } Cp { at: "BR"; anchors.right: parent.right; anchors.bottom: parent.bottom }
+            Pic { id: sc_; anchors.centerIn: parent; width: Math.min(270, parent.width - 60); height: 150; radius: 10; source: Theme.wallpaper; Rectangle { anchors.fill: parent; radius: 10; color: "transparent"; border.width: 3; border.color: Theme.dark ? "#4A4F5C" : "#1B2030" }
+                Repeater { model: ["TL", "TR", "BL", "BR"]; Rectangle { required property string modelData; readonly property bool on: (Config["corner" + modelData] || "none") !== "none"; width: 26; height: 26; radius: 13; color: on ? Theme.accent : "#66FFFFFF"; border.width: 2; border.color: "#FFFFFF"; x: modelData[1] === "L" ? -9 : sc_.width - 17; y: modelData[0] === "T" ? -9 : sc_.height - 17 } } } }
+        Card { Pk { text: "How fast"; key: "cornerWait"; last: true; options: [[1, "At once"], [320, "After a moment"], [800, "Slowly"]] } }
+        Hint { text: "Corners rest while something fills the whole screen." } } }
     Component { id: pPower; Page { id: pp
         property string prof: ""; property bool auto: false
         Component.onCompleted: { Sys.run(["powerprofilesctl", "get"], (c, o) => pp.prof = c ? "" : o.trim()); Sys.run(["grep", "-c", "initial_session", "/etc/greetd/config.toml"], (c, o) => pp.auto = o.trim() !== "0" && c === 0) }
@@ -376,7 +395,7 @@ AppWindow {
         Hint { visible: Sys.live; text: "You're running from the live disc, so updates are forgotten when you shut down. Install Nexos to keep them." }
     } }
     Component { id: pKeys; Page {
-        Repeater { model: [["Everyday", [["Search", "Super Space"], ["All apps", "Super A"], ["Nesu", "Super N"], ["Files", "Super E"], ["Terminal", "Super T"], ["Settings", "Super ,"], ["Lock the screen", "Super L"]]], ["Windows", [["Switch window", "Alt Tab"], ["See all windows", "Super Tab"], ["Close", "Super Q"], ["Minimize", "Super M"], ["Full screen", "Super F"], ["Left or right half", "Super ← →"], ["Fill the screen", "Super ↑"], ["Show the desktop", "Super D"], ["Next or previous desktop", "Ctrl Super ← →"], ["Move a window from anywhere", "Super + drag"]]], ["Extras", [["Picture of the screen", "Super Shift 3"], ["Picture of part of the screen", "Super Shift 4"], ["Pictures and videos of the screen", "Super Shift 5"], ["Clipboard history", "Super V"], ["Emoji", "Super ."], ["Zoom in", "Super + scroll"], ["Task Manager", "Ctrl Shift Esc"]]]]
+        Repeater { model: [["Everyday", [["Search", "Super Space"], ["All apps", "Super A"], ["Nesu", "Super N"], ["Files", "Super E"], ["Terminal", "Super T"], ["Settings", "Super ,"], ["Game Mode on or off", "Super G"], ["Lock the screen", "Super L"]]], ["Windows", [["Switch window", "Alt Tab"], ["See all windows", "Super Tab"], ["Close", "Super Q"], ["Minimize", "Super M"], ["Full screen", "Super F"], ["Left or right half", "Super ← →"], ["Fill the screen", "Super ↑"], ["Show the desktop", "Super D"], ["Next or previous desktop", "Ctrl Super ← →"], ["Move a window from anywhere", "Super + drag"]]], ["Extras", [["Picture of the screen", "Super Shift 3"], ["Picture of part of the screen", "Super Shift 4"], ["Pictures and videos of the screen", "Super Shift 5"], ["Clipboard history", "Super V"], ["Emoji", "Super ."], ["Zoom in", "Super + scroll"], ["Task Manager", "Ctrl Shift Esc"]]]]
             ColumnLayout { id: kg; required property var modelData; spacing: 8; Layout.fillWidth: true; Head { text: kg.modelData[0]; Layout.bottomMargin: 0 } Card { Repeater { model: kg.modelData[1]; Row_ { required property var modelData; required property int index; implicitHeight: 38; text: modelData[0]; last: index === kg.modelData[1].length - 1; Repeater { model: modelData[1].split(" "); Rectangle { required property string modelData; readonly property bool plain: modelData === "+" || modelData === "drag" || modelData === "scroll"; width: Math.max(24, kt.implicitWidth + 14); height: 23; radius: 6; color: plain ? "transparent" : Theme.field; border.width: plain ? 0 : 1; border.color: Theme.line; Txt { id: kt; anchors.centerIn: parent; text: parent.modelData; font.pixelSize: 12; font.weight: Font.Medium } } } } } } } }
         Hint { text: "Super is the key with the Windows or ⌘ sign." }
     } }

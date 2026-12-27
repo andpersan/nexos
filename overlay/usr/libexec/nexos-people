@@ -1,0 +1,81 @@
+#!/usr/bin/python3 -I
+"""Screen time for children. Runs in the background as soon as somebody on this computer has limits:
+counts the minutes, tells the desktop when time is running out, and signs out when it's over."""
+import datetime, grp, json, os, pwd, re, signal, stat, subprocess, sys, threading, time
+LIB = "/var/lib/nexos"; TICK = 15; GRACE = int(os.environ.get("NEXOS_GRACE", "300")); wake = threading.Event()
+def run(*a, **k): return subprocess.run(a, capture_output=True, text=True, timeout=20, **k).stdout.strip()
+def load(p, d=None):
+    try: return json.load(open(p, encoding="utf-8"))
+    except (OSError, ValueError): return d
+def store(p, d, mode=0o640, group="sudo"):
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p + ".new", "w", encoding="utf-8") as f: json.dump(d, f)
+    os.chmod(p + ".new", mode)
+    try: os.chown(p + ".new", 0, grp.getgrnam(group).gr_gid if group else 0)
+    except KeyError: pass
+    os.replace(p + ".new", p)
+def front(): # who is sitting at the screen right now
+    s = run("loginctl", "show-seat", "seat0", "-p", "ActiveSession", "--value")
+    if not s: return None
+    d = dict(l.split("=", 1) for l in run("loginctl", "show-session", s, "-p", "Name", "-p", "Class", "-p", "State").splitlines() if "=" in l)
+    return d.get("Name") if d.get("Class") == "user" and d.get("State") == "active" else None
+def become(u): # from here on as that person, not as root
+    def f(): os.setgroups([]); os.setgid(u.pw_gid); os.setuid(u.pw_uid)
+    return f
+def tell(who, *lines): # to that person's desktop. False when it isn't up yet
+    try:
+        u = pwd.getpwnam(who); return subprocess.run(["/usr/bin/nexos", "msg", "\n".join(lines)], capture_output=True, timeout=20, preexec_fn=become(u), env=dict(PATH="/usr/bin:/bin", HOME=u.pw_dir, USER=who, XDG_RUNTIME_DIR=f"/run/user/{u.pw_uid}")).returncode == 0
+    except (KeyError, OSError, subprocess.SubprocessError): return False
+def usage(who, day): # which apps, as the child's own desktop wrote it down. It's the child's file, so it's read with care
+    try:
+        u = pwd.getpwnam(who); p = f"{u.pw_dir}/.local/share/nexos/usage/{day}.json"
+        t = subprocess.run(["head", "-c", "200000", p], capture_output=True, preexec_fn=become(u), timeout=5).stdout; d = json.loads(t); names = d.get("names") or {}
+        l = sorted(((int(s), str(names.get(a, a))[:60], str(a)[:120]) for a, s in d["apps"].items() if isinstance(s, (int, float))), reverse=True)[:12]
+        return [dict(id=a, name=n, sec=s) for s, n, a in l]
+    except Exception: return None
+def rules(who, t, st): # how many seconds are left, and why there aren't any
+    r = load(f"{LIB}/limits/{who}.json") or {}
+    if r.get("on") is not True: return None, ""
+    left = [(10**9, "")]; free = max([a + m * 60 for a, m in more(who, t)] or [0]) - t.timestamp(); allowed = r.get("weekend" if t.weekday() >= 5 else "day", 0)
+    if allowed: left.append((allowed * 60 + sum(m for _, m in more(who, t)) * 60 - st["used"], "time"))
+    a, b = r.get("from", 0), r.get("to", 24)
+    if b > a:
+        day = t.replace(hour=0, minute=0, second=0, microsecond=0); start, end = day + datetime.timedelta(hours=a), day + datetime.timedelta(hours=b)
+        left.append((max((end - t).total_seconds() if t >= start else 0, free), "bed" if t >= start else "early"))
+    return min(left)
+def more(who, t): # extra minutes a parent gave today
+    out = []
+    try:
+        for l in open(f"{LIB}/more/{who}"):
+            m = re.match(r"(\d+) (\d+)$", l.strip())
+            if m and datetime.datetime.fromtimestamp(int(m[1])).date() == t.date(): out.append((int(m[1]), int(m[2])))
+    except OSError: pass
+    return out
+def main():
+    signal.signal(signal.SIGUSR1, lambda *_: wake.set()); last = {}; over = {}; said = {}; was = time.monotonic(); beat = 0
+    while True:
+        t = datetime.datetime.now(); day = t.strftime("%Y-%m-%d"); now = time.monotonic(); step = min(TICK * 2, now - was); was = now; who = front(); out = {}
+        kids = [f[:-5] for f in os.listdir(LIB + "/limits")] if os.path.isdir(LIB + "/limits") else []
+        for k in kids:
+            f = f"{LIB}/time/{k}.json"; st = last.get(k) or load(f) or {}
+            if st.get("day") != day: st = dict(day=day, used=0, days=dict(list({**(st.get("days") or {}), **({st["day"]: st.get("used", 0)} if st.get("day") else {})}.items())[-60:]), apps=dict(list((st.get("apps") or {}).items())[-13:]))
+            if who == k:
+                st["used"] = st.get("used", 0) + (0 if k in over else step)   # looking at “time is up” isn't screen time
+                if beat % 8 == 0: a = usage(k, day); st["apps"] = {**st.get("apps", {}), day: a} if a is not None else st.get("apps", {})
+            left, why = rules(k, t, st); st["left"] = None if left is None or left > 10**8 else max(0, int(left)); last[k] = st
+            if who == k or beat % 20 == 0: store(f, st)
+            out[k] = dict(day=day, why=why if left is not None and left <= 0 else "", left=st["left"])
+            if who != k: over.pop(k, None); said.pop(k, None); continue
+            if left is not None and left <= 0:
+                if k not in over: over[k] = now; said.pop(k, None)
+                rest = GRACE - (now - over[k]); tell(k, "timeup", why, str(max(0, int(rest))))
+                if rest <= 0: subprocess.run(["loginctl", "terminate-user", k], capture_output=True); over.pop(k, None)
+            else:
+                if over.pop(k, None) is not None: tell(k, "timeok"); said.pop(k, None)
+                step_ = next((m for m in (1, 5, 15) if left is not None and left <= m * 60), 99)
+                if step_ != said.get(k):
+                    if step_ == 99 or tell(k, "timeleft", str(max(1, round(left / 60))), why): said[k] = step_
+        store(f"{LIB}/out.json", out, 0o644, None); beat += 1; wake.wait(TICK); wake.clear()
+if __name__ == "__main__":
+    if os.getuid(): sys.exit("This runs as a system service.")
+    main()

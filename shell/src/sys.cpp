@@ -13,8 +13,11 @@
 #include <QLocalSocket>
 #include <QLocale>
 #include <QRegion>
+#include <QSaveFile>
 #include <QRegularExpression>
 #include <QtEndian>
+#include <QJSEngine>
+#include <QtQml>
 static QString slurp(const QString &p) { QFile f(p); return f.open(QFile::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString(); }
 static QString backlight() { auto l = QDir("/sys/class/backlight").entryList(QDir::Dirs | QDir::NoDotAndDotDot); return l.isEmpty() ? QString() : "/sys/class/backlight/" + l.first(); }
 
@@ -105,7 +108,7 @@ void Sys::stopStream(QObject *o) { if (auto *p = qobject_cast<QProcess *>(o)) p-
 void Sys::spawn(const QStringList &cmd) { detach(cmd); }
 void Sys::print(const QString &t) const { printf("%s\n", t.toUtf8().constData()); fflush(stdout); }
 QString Sys::read(const QString &p) const { return slurp(p); }
-bool Sys::write(const QString &p, const QString &t) const { QDir().mkpath(QFileInfo(p).path()); QFile f(p); return f.open(QFile::WriteOnly) && f.write(t.toUtf8()) >= 0; }
+bool Sys::write(const QString &p, const QString &t) const { QDir().mkpath(QFileInfo(p).path()); QSaveFile f(p); f.setDirectWriteFallback(true); return f.open(QFile::WriteOnly) && f.write(t.toUtf8()) >= 0 && f.commit(); }
 bool Sys::exists(const QString &p) const { return QFile::exists(p); }
 QVariantList Sys::files(const QString &dir, const QStringList &filters) const
 {
@@ -120,7 +123,7 @@ void Sys::inputRegion(QQuickWindow *w, const QVariantList &rects) const
     for (const auto &v : rects) r += v.toRectF().toAlignedRect();
     w->setMask(r.isEmpty() ? QRegion(-10, -10, 1, 1) : r);
 }
-void Sys::wm(const QString &method, const QVariantMap &data) const
+void Sys::wm(const QString &method, const QVariantMap &data, const QJSValue &answer) const
 {
     const QString path = qEnvironmentVariable("WAYFIRE_SOCKET");
     if (path.isEmpty()) return;
@@ -130,10 +133,25 @@ void Sys::wm(const QString &method, const QVariantMap &data) const
         quint32 n = qToLittleEndian<quint32>(j.size());
         s->write(reinterpret_cast<const char *>(&n), 4); s->write(j); s->flush();
     });
-    connect(s, &QLocalSocket::readyRead, s, &QObject::deleteLater);
+    connect(s, &QLocalSocket::readyRead, s, [=] {
+        if (answer.isCallable()) {
+            if (s->bytesAvailable() < 4) return; const QByteArray h = s->peek(4); const quint32 n = qFromLittleEndian<quint32>(h.constData());
+            if (n < 1 << 20 && s->bytesAvailable() < 4 + qint64(n)) return; s->read(4); auto f = answer; auto *e = qjsEngine(this); const auto o = QJsonDocument::fromJson(s->read(n)).object(); if (e) f.call({e->toScriptValue(o.toVariantMap())});
+        }
+        s->disconnect(); s->deleteLater();
+    });
     connect(s, &QLocalSocket::errorOccurred, s, &QObject::deleteLater);
     s->connectToServer(path);
 }
+QString Sys::iconColor(const QString &n) const
+{
+    static QHash<QString, QString> known; if (const auto k = known.constFind(n); k != known.constEnd()) return *k;
+    const QImage in = (n.startsWith('/') ? QIcon(n) : QIcon::fromTheme(n)).pixmap(48, 48).toImage(); double w[24] = {}, hu[24] = {}, sa[24] = {};
+    for (int y = 0; y < in.height(); y++) for (int x = 0; x < in.width(); x++) { const QColor c = in.pixelColor(x, y); float h, s, l; c.getHslF(&h, &s, &l); if (c.alpha() < 128 || h < 0 || s < .2f || l < .1f || l > .93f) continue; const int b = qMin(23, int(h * 24)); w[b] += s; hu[b] += h * s; sa[b] += s * s; }
+    int k = 0; for (int i = 1; i < 24; i++) if (w[i] > w[k]) k = i;
+    return known[n] = w[k] < 12 ? "#59637A" : QColor::fromHslF(hu[k] / w[k], qBound(.35, sa[k] / w[k], .8), .46).name();
+}
+void Sys::watch(const QString &d) { if (m_dirs.directories().isEmpty()) connect(&m_dirs, &QFileSystemWatcher::directoryChanged, this, &Sys::dirChanged); if (!m_dirs.directories().contains(d)) m_dirs.addPath(d); }
 void Sys::pollPower()
 {
     bool has = false, chg = false; int lvl = 100;

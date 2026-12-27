@@ -23,6 +23,7 @@ AppWindow {
     function send(d, code) { if (job) return; if (!files.length && !msg) { pickf.open(); return } end = null; job = { d: d, wait: true, p: 0, of: 0 }; part2 = ""
         proc = Sys.stream(msg && !files.length ? ["nexos-nearby", "text", me, d.ip, String(d.port), d.proto, d.id || "-", msg] : ["nexos-nearby", "send", me, d.ip, String(d.port), d.proto, d.proto === "https" ? d.id : "-", code || "-"].concat(files), t => { const l = (part2 + t).split("\n"); part2 = l.pop(); for (const x of l) lines(x, o => { if (o.of !== undefined) job = { d: d, p: o.p, of: o.of }; else if (o.done || o.error || o.stopped) end = Object.assign({ d: d }, o) }) }, () => { proc = null; job = null; if (!end) end = { d: d, error: "gone" }; if (end.error === "pin") { ask.d = d; ask.open(); end = null } else if (end.done) { if (Config.uiSounds !== false) Sys.sound("notify"); files = []; msg = "" } else if (end.stopped) end = null }) }
     property string part2: ""
+    Live { key: "share"; on: !!w.job; icon: "send"; title: "Sending to " + (w.job && w.job.d ? w.job.d.name || "a device" : ""); sub: w.job && w.job.wait ? "Waiting for a yes" : ""; p: w.job && w.job.of ? w.job.p / w.job.of : -1; app: "nexos-share" }
     readonly property var why: ({ no: " said no.", busy: " is busy with something else.", gone: " can't be reached. Is it still on the same network, with LocalSend open?", none: ": there's nothing to send." })
     function sign(k) { return k === "mobile" ? "phone" : k === "web" ? "globe" : "display" }
 

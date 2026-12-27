@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=App Maker
+Comment=Build your own games and apps
+Exec=nexos maker %f
+Icon=nexos-maker
+Categories=Development;Game;Education;
+Keywords=make;build;create;game;code;scratch;
+MimeType=application/x-nexapp;
+StartupWMClass=org.nexos.maker

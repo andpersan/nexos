@@ -1,0 +1,291 @@
+#!/usr/bin/python3 -I
+"""Apps that people made and sent in. Linux and Windows programs run in a box: they can't see your files unless you allow it.
+  nexos-community list                    the catalog (kept for an hour), and what's installed
+  nexos-community get <id>|#<number>      installs one; a number tries one that's still waiting for a yes
+  nexos-community remove <id>
+  nexos-community run <id> [files]
+  nexos-community allow <id> files|net|loud on|off
+  nexos-community check <file or link> [which file starts it]     what the check on GitHub will say
+  nexos-community add <file> <name>       puts your own App Maker project into Apps
+  nexos-community stars | reviews <id> | rate <id> <1-5> <title> <text> <name> <version>
+  nexos-community pack <file or folder> <folder>      a .zip that can be dropped into the form
+Answers are lines of JSON."""
+import base64, configparser, glob, hashlib, json, os, re, shutil, signal, socket, subprocess, sys, tempfile, time, urllib.parse, urllib.request
+sys.path.insert(0, "/usr/share/nexos/store")
+import appcheck as A
+HOME = os.path.expanduser("~"); BASE = HOME + "/.local/share/nexos/community"; CACHE = HOME + "/.cache/nexos/store"; MENU = HOME + "/.local/share/applications"; RUN = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
+SRC = os.environ.get("NEXOS_STORE", "https://raw.githubusercontent.com/andpersan/nexos/store/"); API = os.environ.get("NEXOS_STORE_API", "https://api.github.com/repos/andpersan/nexos")
+ID = re.compile(r"[a-z0-9][a-z0-9-]{0,60}\.[a-z0-9-]{1,41}")
+def say(**o): print(json.dumps(o, ensure_ascii=False), flush=True)
+def web(u, limit=6_000_000, t=20):
+    with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "Nexos-Store/1", "Cache-Control": "no-cache"}), timeout=t) as h: b = h.read(limit + 1)
+    if len(b) > limit: raise OSError("too big")
+    return b
+def load(p, other):
+    try: return json.load(open(p, encoding="utf-8"))
+    except (OSError, ValueError): return other
+def store(p, d): os.makedirs(os.path.dirname(p), exist_ok=True); json.dump(d, open(p + ".new", "w", encoding="utf-8"), ensure_ascii=False); os.replace(p + ".new", p)
+def catalog(fresh=False):
+    p = CACHE + "/apps.json"; old = load(p, None)
+    if old and not fresh and time.time() - os.stat(p).st_mtime < 3600: return old
+    try: c = json.loads(web(SRC + "apps.json")); assert isinstance(c["apps"], list); store(p, c); return c
+    except urllib.error.HTTPError as e: return old or {"apps": [], "looks": [], "gone": [], "none": e.code == 404}
+    except Exception: return dict(old, offline=True) if old else {"apps": [], "looks": [], "gone": [], "offline": True}
+def mine():
+    l = {}
+    for f in glob.glob(BASE + "/*/app.json"): d = load(f, None); l.update({d["id"]: d} if d and "id" in d else {})
+    return l
+def full(e): # addresses inside the catalog are relative to it
+    f = lambda u: u if not u or "://" in u else SRC + urllib.parse.quote(u)
+    return dict(e, **{k: f(e[k]) for k in ("icon", "url", "paper", "small") if e.get(k)}, **({"shots": [dict(s, src=f(s["src"])) for s in e["shots"]]} if e.get("shots") else {}))
+def ls(fresh=False):
+    c = catalog(fresh); m = mine(); say(apps=[full(e) for e in c["apps"]], looks=[full(e) for e in c.get("looks", [])], offline=bool(c.get("offline")), mine={k: dict(ver=d["ver"], name=d["name"], kind=d["kind"], icon=d.get("iconfile", ""), size=d.get("disk", 0), allow=d.get("allow", {}), sha=d.get("sha", ""), gone=k in c.get("gone", []), trial=d.get("trial", 0), own=d.get("own", False)) for k, d in m.items()})
+
+# ---------------------------------------------------------------- installing
+def waiting(n): # what the check on GitHub wrote down about one that's not in the Store yet
+    for c in reversed(json.loads(web(f"{API}/issues/{n}/comments?per_page=100"))):
+        m = re.search(r"<!-- nexos-store:([A-Za-z0-9+/=]+) -->", c.get("body") or "")
+        if m and c["user"]["login"] == "github-actions[bot]": return json.loads(base64.b64decode(m.group(1)))
+    raise A.Bad("The check hasn't answered there yet.")
+def get(i):
+    if i.startswith("#"):
+        try: e = waiting(int(i[1:])); e["trial"] = int(i[1:])
+        except urllib.error.HTTPError: raise A.Bad("There's no such number.")
+        if e.get("what") == "look": say(look=e["look"], paper=e.get("paper", ""), name=e["name"]); return
+    else:
+        e = next((full(x) for x in catalog()["apps"] if x["id"] == i), None) or next((full(x) for x in catalog(True)["apps"] if x["id"] == i), None)
+        if not e: raise A.Bad("This app isn't in the Store any more.")
+    if not ID.fullmatch(e["id"]): raise A.Bad("This app can't be installed.")
+    if e["kind"] == "windows" and not shutil.which("wine"): say(need="wine"); return
+    if e["kind"] == "android" and not os.path.exists("/var/lib/waydroid/images/system.img"): say(need="android"); return
+    d = f"{BASE}/{e['id']}"; tmp = d + ".new"; shutil.rmtree(tmp, ignore_errors=True); os.makedirs(tmp); at = [0]; old = load(d + "/app.json", {})
+    signal.signal(signal.SIGTERM, lambda *_: (shutil.rmtree(tmp, ignore_errors=True), os._exit(3)))
+    try:
+        if e.get("pack") != "site":
+            need = e.get("size", 0) + (e.get("unpacked") or 0); free = shutil.disk_usage(HOME).free
+            if need + 2e8 > free: raise A.Bad(f"There isn't enough free space. It needs {A.human(need)}.")
+            def tell(p, of):
+                if time.monotonic() - at[0] > .25: at[0] = time.monotonic(); say(p=p, of=of or e.get("size", 0))
+            f = tmp + "/file"; g = A.fetch(e["url"], f, A.MAX, tell)
+            if g["sha"] != e["sha"]: raise A.Bad("The file isn't the one that was checked, so it wasn't installed.")
+            say(step="unpack"); w = A.inspect(f, g["name"], e.get("start", ""))
+            if w["kind"] != e["kind"]: raise A.Bad("The file isn't the one that was checked, so it wasn't installed.")
+            os.makedirs(tmp + "/files")
+            if e["pack"] in ("zip", "tar") and e["kind"] != "maker": A.unpack(f, e["pack"], tmp + "/files"); os.remove(f); start = e.get("start") or w["start"]
+            else: start = {"appimage": "app.AppImage", "elf": "app", "exe": "app.exe", "apk": "app.apk"}.get(e["pack"], "project.zip"); os.replace(f, tmp + "/files/" + start)
+            if e["kind"] == "linux": os.chmod(f"{tmp}/files/{start}", 0o755)
+            e["start"] = start
+            if e["kind"] == "linux" and start.lower().endswith(".appimage"):
+                if e["pack"] != "appimage": q = tmp + "/files/app.AppImage"; os.replace(f"{tmp}/files/{start}", q); e["pack"] = "appimage"
+                appimage(tmp, e)
+        if e.get("icon"):
+            try: open(tmp + "/icon.png", "wb").write(web(e["icon"], 30_000_000)); e["iconfile"] = d + "/icon.png"
+            except OSError: pass
+        elif e["kind"] == "maker": e["iconfile"] = makericon(tmp + "/files/project.zip", tmp, d)
+        if e["kind"] == "android":
+            p = subprocess.run(["nexos-android", "install", f"{tmp}/files/{e['start']}"], capture_output=True, text=True); shutil.rmtree(tmp + "/files")
+            if p.returncode == 3: say(need="android"); return
+            if p.returncode: raise A.Bad(p.stdout.strip().split("\n")[-1][:150] or "Android didn't take it.")
+        e["allow"] = dict({"files": False, "net": True}, **old.get("allow", {})); e["class"] = old.get("class", ""); e["disk"] = sum(os.lstat(os.path.join(a, x)).st_size for a, _, fs in os.walk(tmp) for x in fs)
+        store(tmp + "/app.json", e)
+        if os.path.isdir(d + "/home"): os.replace(d + "/home", tmp + "/home")   # what it saved stays
+        shutil.rmtree(d, ignore_errors=True); os.replace(tmp, d); entry(e); say(done=True, id=e["id"], name=e["name"])
+    finally: shutil.rmtree(tmp, ignore_errors=True)
+def appimage(tmp, e): # taken apart, so that it needs neither FUSE nor anything from the outside. Its own unpacker runs in the box, too.
+    x = tmp + "/files"; p = subprocess.run(box(dict(e, allow={"net": False}), x, tmp + "/x", display=False) + ["sh", "-c", "cd ~ && /app/app.AppImage --appimage-extract >/dev/null"], capture_output=True, text=True, timeout=900)
+    r = tmp + "/x/squashfs-root"
+    if p.returncode or not os.path.exists(r + "/AppRun"): raise A.Bad("The AppImage couldn't be unpacked.")
+    shutil.rmtree(x); os.replace(r, x); shutil.rmtree(tmp + "/x"); e["start"] = "AppRun"
+def makericon(f, tmp, d):
+    import zipfile
+    try:
+        with zipfile.ZipFile(f) as z:
+            if "icon.png" in z.namelist() and z.getinfo("icon.png").file_size < 4_000_000: open(tmp + "/icon.png", "wb").write(z.read("icon.png")); return d + "/icon.png"
+    except (OSError, zipfile.BadZipFile): pass
+    return "nexos-maker"
+def quote(t): return A.clean(t, 200).replace("\\", "\\\\")
+def entry(e):
+    if e["kind"] == "android": return   # Android puts its own into the menu
+    os.makedirs(MENU, exist_ok=True); cat = {"game": "Game;", "chat": "Network;", "media": "AudioVideo;", "art": "Graphics;", "code": "Development;", "work": "Office;"}.get(e.get("cat"), "Utility;")
+    open(f"{MENU}/nexos.app.{e['id']}.desktop", "w", encoding="utf-8").write(f"[Desktop Entry]\nType=Application\nName={quote(e['name'])}\nComment={quote(e.get('sum', ''))}\nExec=nexos-community run {e['id']} %F\nIcon={e.get('iconfile') or 'nexos-store'}\nCategories={cat}\nX-Nexos-Community={e['id']}\n" + (f"StartupWMClass={quote(e['class'])}\n" if e.get("class") else ""))
+def remove(i):
+    e = mine().get(i)
+    if not e: raise A.Bad("It isn't installed.")
+    try: os.remove(f"{MENU}/nexos.app.{i}.desktop")
+    except OSError: pass
+    shutil.rmtree(f"{BASE}/{i}", ignore_errors=True); say(done=True, android=e["kind"] == "android")
+
+# ---------------------------------------------------------------- the box
+def pads(): # game controllers, and nothing else: from a keyboard an app could read what you type everywhere
+    return glob.glob("/dev/input/js*") + ["/dev/input/" + os.path.basename(x) for x in glob.glob("/sys/class/input/event*") if glob.glob(x + "/device/js*")]
+def box(e, files, home, display=True, extra=()):
+    """The command line for bubblewrap. Inside there's the system to read, the app in /app, an empty home of its own, and nothing else."""
+    R = f"/run/user/{os.getuid()}"; al = e.get("allow", {}); os.makedirs(home, exist_ok=True); c = ["bwrap", "--unshare-user-try", "--unshare-pid", "--unshare-uts", "--unshare-cgroup-try", "--die-with-parent", "--new-session", "--hostname", "nexos"]
+    if not al.get("net", True): c.append("--unshare-net")
+    for d in ("/usr", "/etc", "/sys", "/var/cache/fontconfig", "/var/lib/alternatives"): c += ["--ro-bind-try", d, d]
+    for d in ("bin", "sbin", "lib", "lib32", "lib64"):
+        if os.path.islink("/" + d): c += ["--symlink", os.readlink("/" + d), "/" + d]
+        elif os.path.isdir("/" + d): c += ["--ro-bind", "/" + d, "/" + d]
+    c += ["--proc", "/proc", "--dev", "/dev", "--dev-bind-try", "/dev/dri", "/dev/dri", "--tmpfs", "/tmp", "--tmpfs", "/run", "--dir", R, "--chmod", "0700", R, "--tmpfs", "/home", "--dir", HOME, "--bind", home, HOME, "--ro-bind", files, "/app"]
+    for d in glob.glob("/dev/nvidia*") + pads(): c += ["--dev-bind-try", d, d]
+    if os.path.islink("/etc/resolv.conf"): t = os.path.realpath("/etc/resolv.conf"); c += ["--ro-bind-try", t, t]
+    c += ["--ro-bind-try", "/etc/ld.so.cache", "/etc/ld.so.cache"]
+    if al.get("files"):
+        for d in ("Desktop", "Documents", "Downloads", "Music", "Pictures", "Videos"):
+            if os.path.isdir(f"{HOME}/{d}"): c += ["--bind", f"{HOME}/{d}", f"{HOME}/{d}"]
+    env = {k: v for k, v in os.environ.items() if k in ("LANG", "LANGUAGE", "TZ", "PATH", "XCURSOR_THEME", "XCURSOR_SIZE", "LIBGL_ALWAYS_SOFTWARE", "GALLIUM_DRIVER", "TERM") or k.startswith("LC_")}; env.update(HOME=HOME, USER=os.environ.get("USER", "nexos"), XDG_RUNTIME_DIR=R, XDG_SESSION_TYPE="wayland", XDG_CURRENT_DESKTOP="Nexos", APPDIR="/app")
+    if display:
+        for s in ("pulse/native",):   # sound. Not pipewire-0, which leads to the camera as well
+            if os.path.exists(f"{RUN}/{s}"): c += (["--dir", R + "/pulse"] if "/" in s else []) + ["--bind", f"{RUN}/{s}", f"{R}/{s}"]
+        if os.environ.get("DISPLAY"): n = os.environ["DISPLAY"].split(":")[-1].split(".")[0]; c += ["--ro-bind-try", f"/tmp/.X11-unix/X{n}", f"/tmp/.X11-unix/X{n}"]; env["DISPLAY"] = ":" + n
+        for a, b in extra: c += ["--bind", a, R + "/" + b]; env["WAYLAND_DISPLAY"] = b
+        if os.path.exists(R + "/pulse/native"): env["PULSE_SERVER"] = f"unix:{R}/pulse/native"
+    c.append("--clearenv")
+    for k, v in env.items(): c += ["--setenv", k, v]
+    return c + ["--chdir", HOME]
+def guard(tag): # apps in a box talk to the screen through this. It leaves out taking pictures of the screen, typing for you and the clipboard behind your back.
+    w = os.environ.get("WAYLAND_DISPLAY")
+    if not w: return None, []
+    s = f"{RUN}/nexos-box-{tag}-{os.getpid()}"; p = subprocess.Popen(["nexos", "guard", s], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL); p.stdout.readline(); return p, [(s, "wayland-0")] if os.path.exists(s) else []
+def launch(i, files):
+    e = mine().get(i); d = f"{BASE}/{i}"
+    if not e: raise A.Bad("It isn't installed.")
+    k = e["kind"]; e["last"] = int(time.time()); store(d + "/app.json", e)
+    if k == "maker": os.execvp("nexos", ["nexos", "play", d + "/files/project.zip", d + "/home", i])
+    if k == "android": say(android=True); return
+    if k == "web":
+        if e["pack"] == "site": os.execvp("xdg-open", ["xdg-open", e["url"]])
+        return serve(i, e, d)
+    g, sock = guard(i); home = d + "/home"; x = "/app/" + e["start"]; cwd = os.path.dirname(x)
+    if k == "windows":
+        home = BASE + "/.windows"; pre = f"{HOME}/.wine"   # one Windows for all of them, apart from yours
+        run = ["sh", "-c", 'export WINEDEBUG=-all WINEPREFIX="$HOME/.wine"; [ -f "$WINEPREFIX/.nexos" ] || { WINEDLLOVERRIDES="mscoree,mshtml=" wineboot -i >/dev/null 2>&1; wine regedit /S /usr/share/nexos/wine.reg >/dev/null 2>&1; wineserver -w; : > "$WINEPREFIX/.nexos"; }; T="$HOME/apps/$1"; [ -e "$T/.at-$3" ] || { rm -rf "$T"; mkdir -p "$T"; cp -r /app/. "$T/"; : > "$T/.at-$3"; }; cd "$T/$(dirname "$2")" && exec wine "./$(basename "$2")"', "x", i, e["start"], e["sha"][:12]]
+        if not os.path.exists(f"{home}/.wine/.nexos"): subprocess.run(["notify-send", "-a", "Store", "-i", "nexos-windows", "Getting ready for Windows apps", "This happens once and takes a minute."])
+    elif e["pack"] in ("zip", "tar", "elf"): # many games write next to themselves, so they get a copy they may change
+        c = d + "/home/.app"; mark = f"{c}/.at-{e['sha'][:12]}"
+        if not os.path.exists(mark): shutil.rmtree(c, ignore_errors=True); shutil.copytree(d + "/files", c, symlinks=True); open(mark, "w").close()
+        x = f"{HOME}/.app/{e['start']}"; run = ["sh", "-c", 'cd "$(dirname "$1")" && exec "./$(basename "$1")"', "x", x]
+    else: run = [x]
+    before = windows(); t0 = time.time(); p = subprocess.Popen(box(e, d + "/files", home, extra=sock) + run + ([] if k == "windows" else [f for f in files if e["allow"].get("files")]), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace"); last = []
+    signal.signal(signal.SIGTERM, lambda *_: p.terminate()); os.set_blocking(p.stderr.fileno(), False)
+    if not e.get("class"): learn(e, d, before, p)
+    while p.poll() is None:
+        try: last = (last + (p.stderr.read() or "").splitlines())[-8:]
+        except (OSError, TypeError): pass
+        time.sleep(.5)
+    try: last = (last + (p.stderr.read() or "").splitlines())[-8:]
+    except (OSError, TypeError): pass
+    if g: g.terminate()
+    if p.returncode not in (0, -15, 143) and time.time() - t0 < 12:
+        open(d + "/last.txt", "w").write("\n".join(last)); why = next((l for l in last if "error while loading shared libraries" in l), "")
+        subprocess.run(["notify-send", "-a", "Store", "-i", e.get("iconfile") or "nexos-store", e["name"] + " didn't start", "It needs a part that isn't here: " + why.split(": ")[-3].strip() if why.count(": ") >= 3 else (last[-1][:140] if last else "It stopped right away.")])
+    return p.returncode
+def windows():
+    try:
+        s = socket.socket(socket.AF_UNIX); s.settimeout(2); s.connect(os.environ["WAYFIRE_SOCKET"]); j = b'{"method":"window-rules/list-views","data":{}}'; s.sendall(len(j).to_bytes(4, "little") + j); n = int.from_bytes(s.recv(4), "little"); b = b""
+        while len(b) < n: b += s.recv(n - len(b))
+        return {v["id"]: v["app-id"] for v in json.loads(b) if v["type"] == "toplevel" and v["mapped"]}
+    except (OSError, KeyError, ValueError): return None
+def learn(e, d, before, p): # which window is it? So that the dock can show the right icon next time
+    if before is None: return
+    for _ in range(40):
+        time.sleep(1)
+        if p.poll() is not None: return
+        new = {k: v for k, v in (windows() or {}).items() if k not in before}
+        if new:
+            c = next(iter(new.values()))
+            if c and not c.startswith(("org.nexos.", "nexos")) and re.fullmatch(r"[\w .+-]{1,80}", c): e["class"] = c; store(d + "/app.json", e); entry(e); subprocess.run(["nexos", "msg", "apps"])
+            return
+def serve(i, e, d): # web pages want a web address: this one only works on this computer, while it's needed
+    import http.server, threading
+    port = 20000 + int(hashlib.sha256(i.encode()).hexdigest()[:6], 16) % 20000; root = d + "/files"; seen = [time.time()]
+    class H(http.server.SimpleHTTPRequestHandler):
+        extensions_map = dict(http.server.SimpleHTTPRequestHandler.extensions_map, **{".wasm": "application/wasm", ".js": "text/javascript", ".mjs": "text/javascript"})
+        def __init__(s, *a, **k): super().__init__(*a, directory=root, **k)
+        def end_headers(s): s.send_header("Cross-Origin-Opener-Policy", "same-origin"); s.send_header("Cross-Origin-Embedder-Policy", "require-corp"); s.send_header("Cache-Control", "no-cache"); super().end_headers()
+        def do_GET(s): seen[0] = time.time(); super().do_GET()
+        def list_directory(s, p): s.send_error(404)
+        def log_message(s, *a): pass
+    u = f"http://127.0.0.1:{port}/" + urllib.parse.quote(e["start"])
+    try: h = http.server.ThreadingHTTPServer(("127.0.0.1", port), H)
+    except OSError: os.execvp("xdg-open", ["xdg-open", u])   # it's running already
+    threading.Thread(target=h.serve_forever, daemon=True).start(); subprocess.Popen(["xdg-open", u], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    while time.time() - seen[0] < 6 * 3600: time.sleep(60)
+def allow(i, what, on):
+    e = mine().get(i)
+    if not e or what not in ("files", "net"): raise A.Bad("It isn't installed.")
+    e.setdefault("allow", {})[what] = on; store(f"{BASE}/{i}/app.json", e); say(allow=e["allow"])
+def check(t, want):
+    tmp = tempfile.mkdtemp(); at = [0]
+    try:
+        if "://" in t:
+            def tell(p, of):
+                if time.monotonic() - at[0] > .25: at[0] = time.monotonic(); say(p=p, of=of)
+            u = A.link(t); g = A.fetch(u, tmp + "/f", A.MAX, tell); f = tmp + "/f"; name = g["name"]; ty = g["type"]; size = g["size"]
+        else: f = t; name = os.path.basename(t); ty = ""; size = os.path.getsize(f)
+        r = A.inspect(f, name, want, ty); own = {}
+        if r["kind"] == "maker": c = os.path.expanduser("~/.cache/nexos/send"); shutil.rmtree(c, ignore_errors=True); os.makedirs(c); k = str(int(time.time())); own = {"own": q.replace("/icon.png", f"/{k}.png")} if (q := makericon(f, c, c)).startswith("/") else {}; own and os.replace(q, own["own"])
+        say(ok=True, **own, name=name, size=size, what=A.KINDS[r["kind"]], big=size > 25_000_000, **r)
+    except OSError: raise A.Bad("The file can't be read.")
+    finally: shutil.rmtree(tmp, ignore_errors=True)
+def add(f, name):
+    d = A.maker(f)
+    if d is None: raise A.Bad("That isn't an App Maker project.")
+    i = "me." + A.slug(name); p = f"{BASE}/{i}"; os.makedirs(p + "/files", exist_ok=True); shutil.copy(f, p + "/files/project.zip"); e = dict(id=i, name=A.clean(name, 40), sum=A.clean(d.get("sum"), 110), kind="maker", pack="zip", ver=A.clean(d.get("ver"), 20) or "1.0", cat=d.get("cat", "game"), start="project.zip", own=True, allow={}, sha=hashlib.sha256(open(f, "rb").read()).hexdigest(), disk=os.path.getsize(f))
+    e["iconfile"] = makericon(f, p, p); store(p + "/app.json", e); entry(e); say(done=True, id=i)
+# ---------------------------------------------------------------- stars: for apps from Flathub they come from the ratings service of GNOME Software and KDE Discover
+ODRS = "https://odrs.gnome.org/1.0/reviews/api"
+def me(): return hashlib.sha1(f"nexos[{os.environ.get('USER', '')}:{open('/etc/machine-id').read().strip()}]".encode()).hexdigest()
+def ask(path, body): return json.loads(urllib.request.urlopen(urllib.request.Request(ODRS + path, data=json.dumps(body).encode(), headers={"Content-Type": "application/json", "User-Agent": "Nexos-Store/1"}), timeout=25).read())
+def stars():
+    p = CACHE + "/stars.json"; d = load(p, None)
+    if not d or time.time() - os.stat(p).st_mtime > 3 * 86400:
+        try:
+            r = json.loads(web(ODRS + "/ratings", 30_000_000)); n = {}
+            for k, v in r.items(): # the same app can be in there with and without .desktop
+                k = k.removesuffix(".desktop")
+                if re.fullmatch(r"[\w.-]+", k) and "." in k: n[k] = [x + v.get(f"star{i}", 0) for i, x in enumerate(n.get(k, [0] * 5), 1)]
+            d = {k: [round(sum(i * x for i, x in enumerate(v, 1)) / sum(v), 1), sum(v)] for k, v in n.items() if sum(v)}
+            store(p, d)
+        except (OSError, ValueError): d = d or {}
+    say(stars=d)
+def said(i, ver="unknown"): return ask("/fetch", dict(user_hash=me(), app_id=i, locale="en_US", distro="Nexos", version=ver, limit=60))
+def rate(i, n, title, text, name, ver):
+    k = next((x["user_skey"] for x in said(i, ver) if x.get("user_skey")), "")
+    if len(title) < 2 or len(text) < 2: raise A.Bad("Write a title and a few words.")
+    v = open("/etc/os-release").read(); v = re.search(r'VERSION_ID="?([\d.]+)', v); r = ask("/submit", dict(user_hash=me(), user_skey=k, app_id=i, locale="en_US", distro="Nexos " + (v.group(1) if v else ""), version=ver or "unknown", user_display=A.clean(name, 40) or "Somebody", summary=A.clean(title, 70), description=text.strip()[:2900], rating=max(1, min(5, int(n))) * 20))
+    if not r.get("success"): raise A.Bad("The review wasn't taken: " + A.clean(r.get("msg", ""), 120))
+    say(done=True)
+def pack(f, to): # GitHub only takes a .zip in the form
+    import zipfile
+    os.makedirs(to, exist_ok=True); n = os.path.basename(f.rstrip("/")); o = f"{to}/{n if n.lower().endswith('.zip') else os.path.splitext(n)[0] + '.zip'}"
+    if os.path.isfile(f) and n.lower().endswith(".zip"): shutil.copy(f, o)
+    else:
+        with zipfile.ZipFile(o, "w", zipfile.ZIP_DEFLATED) as z:
+            if os.path.isdir(f): [z.write(os.path.join(a, x), os.path.relpath(os.path.join(a, x), f)) for a, _, fs in os.walk(f) for x in fs]
+            else: z.write(f, n)
+    say(done=True, path=o, size=os.path.getsize(o))
+def reviews(i):
+    if not ID.fullmatch(i) or i.count(".") > 1:
+        try: say(reviews=[dict(by=A.clean(x.get("user_display"), 40) or "Somebody", stars=round(x["rating"] / 20), title=A.clean(x.get("summary"), 90), text=(x.get("description") or "").strip()[:1200], t=int(x["date_created"]), good=x.get("karma_up", 0) - x.get("karma_down", 0)) for x in said(i) if x.get("rating") and x.get("reported", 0) < 2])
+        except (OSError, ValueError, KeyError): say(reviews=[], offline=True)
+        return
+    try: say(reviews=json.loads(web(SRC + f"reviews/{i}.json"))[:100])
+    except urllib.error.HTTPError: say(reviews=[])
+    except (OSError, ValueError): say(reviews=[], offline=True)
+a = sys.argv[1:]
+try:
+    if a[:1] == ["list"]: ls("fresh" in a)
+    elif a[:1] == ["get"] and len(a) == 2: get(a[1])
+    elif a[:1] == ["remove"] and len(a) == 2 and ID.fullmatch(a[1]): remove(a[1])
+    elif a[:1] == ["run"] and len(a) > 1 and ID.fullmatch(a[1]): sys.exit(launch(a[1], a[2:]) or 0)
+    elif a[:1] == ["allow"] and len(a) == 4 and ID.fullmatch(a[1]): allow(a[1], a[2], a[3] == "on")
+    elif a[:1] == ["check"] and len(a) > 1: check(a[1], a[2] if len(a) > 2 else "")
+    elif a[:1] == ["add"] and len(a) == 3: add(a[1], a[2])
+    elif a[:1] == ["reviews"] and len(a) == 2: reviews(a[1])
+    elif a == ["stars"]: stars()
+    elif a[:1] == ["rate"] and len(a) == 7: rate(*a[1:])
+    elif a[:1] == ["pack"] and len(a) == 3: pack(a[1], a[2])
+    else: print(__doc__); sys.exit(2)
+except A.Bad as e: say(error=str(e)); sys.exit(1)
+except urllib.error.URLError: say(error="Check your internet and try again."); sys.exit(1)

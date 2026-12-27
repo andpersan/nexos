@@ -56,7 +56,9 @@ public:
     Q_INVOKABLE QVariantList files(const QString &dir, const QStringList &filters) const;
     Q_INVOKABLE QString env(const QString &k) const { return qEnvironmentVariable(k.toUtf8()); }
     Q_INVOKABLE void inputRegion(QQuickWindow *w, const QVariantList &rects) const;
-    Q_INVOKABLE void wm(const QString &method, const QVariantMap &data = {}) const;
+    Q_INVOKABLE void wm(const QString &method, const QVariantMap &data = {}, const QJSValue &answer = {}) const;
+    Q_INVOKABLE QString iconColor(const QString &icon) const;      // the main color of an app icon
+    Q_INVOKABLE void watch(const QString &dir);                    // says dirChanged when something comes or goes there
     Q_INVOKABLE void setVolume(int v);
     Q_INVOKABLE void toggleMute();
     Q_INVOKABLE void setBrightness(int v);
@@ -76,6 +78,7 @@ signals:
     void network();
     void light();
     void trash();
+    void dirChanged(const QString &dir);
     void message(const QString &text);
 public:
     void emitMessage(const QString &t) { emit message(t); }
@@ -91,5 +94,5 @@ private:
     int m_bat = 100, m_vol = 0, m_light = 100;
     QVariantMap m_net;
     QTimer m_clock, m_slow, m_audioLater, m_netLater;
-    QFileSystemWatcher m_trashWatch;
+    QFileSystemWatcher m_trashWatch, m_dirs;
 };

@@ -12,7 +12,8 @@ QtObject {
     property bool search: false
     property string power: ""          // "", "shutdown", "restart", "logout"
     property bool ready: false         // desktop has been revealed
-    property bool dnd: Config.dnd === true
+    property bool dnd: Config.dnd === true || (gaming && Config.gameQuiet !== false)
+    readonly property bool gaming: game.on
     property bool hush: false          // the next notification only goes into the list
     property var bouncing: ({})        // app id -> time it was launched
     property var notes: []             // notification history
@@ -67,19 +68,31 @@ QtObject {
         case "saver-off": saver(false); break
         case "record": if (recording) stopRecord(); else record(p[1] || "full"); break
         case "nesu": nesu.command(p.slice(1).join("\n")); break
+        case "game": game.hand(p[1]); break
+        case "live": live(p[1], p.slice(2).join("\n")); break
+        case "timeleft": { const m = Number(p[1]); live("limit", { icon: "hourglass", tone: "#FF9F0A", title: p[2] === "bed" ? "Bedtime soon" : "Screen time", sub: "", till: Date.now() + m * 60000, keep: 60 * m + 20 }); Sys.run(["notify-send", "-a", "Screen Time", "-i", "nexos-screentime", m + (m === 1 ? " minute left" : " minutes left"), p[2] === "bed" ? "After that it's bedtime. Save what you're working on." : "Then today's screen time is used up. Save what you're working on."]); break }
+        case "timeup": timeUp = { why: p[1] || "time", till: Date.now() + Number(p[2] || 0) * 1000 }; if (!sheets.time) { closeAll(); sheet("time") } break
+        case "timeok": timeUp = null; live("limit", null); if (sheets.time) sheets.time.close(); break
         case "locked": nesu.locked = true; saver(false); break
         case "unlocked": nesu.locked = false; break
+        case "usage": case "people": settings(p[0]); break
         case "monitor": Sys.spawn(["nexos", "monitor"]); break
         case "intro": intro.play(); break
         case "quit": Qt.quit(); break
         }
     }
-    readonly property var extras: [["Emoji", "smileys symbols characters", "emoji", "nexos-emoji"], ["Screen saver", "idle stars flow", "saver", "nexos-saver"], ["Clipboard history", "copy paste copied", "clips", "nexos-clips"], ["Screenshot and recording", "screen capture picture video film", "shotbar", "nexos-screenshot"]]
+    function corner(a) { // what a screen corner can do, besides the commands above
+        if (a.startsWith("app:")) { const id = a.slice(4), l = windowsOf(id); if (l.length) l[0].activate(); else start(id) }
+        else if (a === "dark") Config.set("dark", !Theme.dark); else if (a === "mute") command("volume-mute"); else if (a === "focus") Config.set("dnd", !(Config.dnd === true)); else if (a === "note") Sys.spawn(["nexos", "notes", "new"]); else if (a === "music") Sys.run(["playerctl", "play-pause"]); else if (a === "screenoff") Sys.wm("nexos/screens-off"); else command(a) }
+    property var glows: null
+    function glow(at) { if (Theme.still) return; if (!glows) { const c = Qt.createComponent("qrc:/qml/shell/Glow.qml"); if (c.status !== Component.Ready) { console.warn(c.errorString()); return } glows = c.createObject(null) } glows.go(at) }
+    readonly property var extras: [["Emoji", "smileys symbols characters", "emoji", "nexos-emoji"], ["Screen saver", "idle stars flow", "saver", "nexos-saver"], ["Clipboard history", "copy paste copied", "clips", "nexos-clips"], ["Screen Time", "usage limits children parental hours", "usage", "nexos-screentime"], ["Users", "accounts people guest child family", "people", "nexos-settings"], ["Screenshot and recording", "screen capture picture video film", "shotbar", "nexos-screenshot"]]
     // Panels that exist only while they're open
     property var sheets: ({})
+    property var timeUp: null          // a child's screen time is over
     function sheet(n) {
         if (sheets[n]) { sheets[n].close(); return } closeAll(); if (nesu.open) nesu.hide()
-        const c = Qt.createComponent("qrc:/qml/shell/" + ({ clips: "Clips", emoji: "Emoji", shotbar: "ShotBar", stack: "Stack" })[n] + ".qml"); if (c.status !== Component.Ready) { console.warn(c.errorString()); return }
+        const c = Qt.createComponent("qrc:/qml/shell/" + ({ clips: "Clips", emoji: "Emoji", shotbar: "ShotBar", stack: "Stack", time: "TimeUp" })[n] + ".qml"); if (c.status !== Component.Ready) { console.warn(c.errorString()); return }
         const o = c.createObject(null, { shell: shell }); if (o) { const s = Object.assign({}, sheets); s[n] = o; sheets = s } }
     function sheetGone(o) { const s = Object.assign({}, sheets); for (const k in s) if (s[k] === o) delete s[k]; sheets = s; o.destroy(400) }
     property var queue: []
@@ -98,7 +111,7 @@ QtObject {
     // The screen saver
     property bool saving: false
     property string saverKind: "flow"
-    function saver(on, kind) { if (on && (nesu.locked || saving || nesu.ringing || busyCalling || recording)) return; saverKind = kind || (Config.saver && Config.saver !== "none" ? Config.saver : "flow"); if (on) { closeAll(); if (nesu.open) nesu.hide() } saving = on }
+    function saver(on, kind) { if (on && (nesu.locked || saving || nesu.ringing || busyCalling || recording || gaming)) return; saverKind = kind || (Config.saver && Config.saver !== "none" ? Config.saver : "flow"); if (on) { closeAll(); if (nesu.open) nesu.hide() } saving = on }
     readonly property Instantiator savers: Instantiator { model: shell.saving ? Qt.application.screens : []; delegate: Saver { required property var modelData; screen: modelData; shell: shell_ } }
     onBusyCallingChanged: if (busyCalling) saver(false)
     // Filming the screen
@@ -130,7 +143,7 @@ QtObject {
         function onWithdrawn(id) { shell.notes = shell.notes.filter(x => x.id !== id); toasts.drop(id) }
     }
     readonly property Connections c3: Connections { target: Windows; function onOpened(w) { shell.settled(Apps.idForWindow(w.appId)); shell.launcher = false } }
-    readonly property Connections c4: Connections { target: Config; function onChanged(k) { if (k === "saver" || k === "saverAfter" || k === "lockAfter") Sys.spawn(["nexos-idle"]); else if (k === "nightLight") shell.night(); else if (k === "accentAuto") shell.tint(); else if (k === "darkAuto" || k === "darkFrom" || k === "darkTo") { shell.wasNight = -1; shell.clockwork() } } }
+    readonly property Connections c4: Connections { target: Config; function onChanged(k) { if (k === "saver" || k === "saverAfter" || k === "lockAfter") Sys.spawn(["nexos-idle"].concat(shell.gaming ? ["game"] : [])); else if (k === "nightLight") shell.night(); else if (k === "accentAuto") shell.tint(); else if (k === "darkAuto" || k === "darkFrom" || k === "darkTo") { shell.wasNight = -1; shell.clockwork() } } }
     // Dark mode by the clock. It only acts when the time comes, so you can still switch by hand in between.
     property int wasNight: -1
     function clockwork() {
@@ -154,20 +167,29 @@ QtObject {
     readonly property Timer unbounce: Timer { interval: 1500; repeat: true; running: Object.keys(shell.bouncing).length > 0; onTriggered: { for (const k in shell.bouncing) if (Date.now() - shell.bouncing[k] > 9000) shell.settled(k) } }
     Component.onCompleted: {
         if (Config.nightLight) night()
+        if (Sys.user === "guest") soon2.start()
         soon(watchClips, 2500)
         clockwork(); moment()
         if (Config.startupAnimation && !Theme.still && Sys.env("NEXOS_NO_INTRO") === "") intro.play(); else ready = true
     }
+    readonly property Timer soon2: Timer { interval: 7000; onTriggered: Sys.run(["notify-send", "-u", "critical", "-a", "Nexos", "-i", "nexos", "You're a guest", "Everything you make or download here is deleted when you log out. Put what you want to keep on a USB drive or send it to yourself."]) }
     readonly property Instantiator walls: Instantiator { model: Qt.application.screens; delegate: Wallpaper { required property var modelData; screen: modelData; shell: shell_ } }
     readonly property QtObject shell_: shell
     readonly property Instantiator bars: Instantiator { model: Qt.application.screens; delegate: MenuBar { required property var modelData; screen: modelData; shell: shell_ } }
     readonly property Dock dock: Dock { shell: shell_ }
+    readonly property Pill pill: Pill { shell: shell_ }
     readonly property Instantiator corners: Instantiator { model: ["TL", "TR", "BL", "BR"]; delegate: Corner { required property string modelData; at: modelData; shell: shell_ } }
     readonly property Popups popups: Popups { shell: shell_ }
     readonly property Launcher launcherWin: Launcher { shell: shell_ }
     readonly property Search searchWin: Search { shell: shell_ }
     readonly property Toasts toasts: Toasts { shell: shell_ }
     readonly property Osd osd: Osd {}
+    readonly property Gaming game: Gaming { shell: shell_ }
+    readonly property Usage usage: Usage { shell: shell_ }
+    // Things that are going on right now, for the pill at the top. Any program can add one:  nexos msg "live<newline>id<newline>{json}"
+    property var lives: ({})
+    function live(id, json) { const l = Object.assign({}, lives); let d = json; try { if (typeof json === "string") d = json ? JSON.parse(json) : null } catch (e) { d = null } if (!d) { if (!l[id]) return; delete l[id] } else l[id] = Object.assign({ since: l[id] ? l[id].since : Date.now() }, d, { seen: Date.now() }); lives = l }
+    readonly property Timer liveOld: Timer { interval: 5000; repeat: true; running: Object.keys(shell.lives).length > 0; onTriggered: { for (const k in shell.lives) if (Date.now() - shell.lives[k].seen > (shell.lives[k].keep || 60) * 1000) shell.live(k, null) } }   // a program that crashed says nothing more
     // Your phone, if you linked one
     readonly property Phone phone: Phone { on: Config.phone === true }
     readonly property bool busyCalling: !!phone.call.state && phone.call.here === true

@@ -1,6 +1,9 @@
 // nexos <mode>: every part of the Nexos desktop lives in this one small program.
 #include "apps.h"
 #include "clips.h"
+#include "guard.h"
+#include "pad.h"
+#include "stage.h"
 #include "config.h"
 #include "greetd.h"
 #include "icons.h"
@@ -118,10 +121,11 @@ int main(int argc, char **argv)
     if (mode == "lockimage") return lockImage(argc, argv);
     if (mode == "clip") return runClip(argc, argv);
     if (mode == "rects") return runRects();
+    if (mode == "guard") return runGuard(argc, argv);
     if (mode == "voice") return runVoice(argc, argv);
     if (mode == "phone-link") return runPhoneLink(argc, argv);
     const bool app = mode != "shell" && mode != "greeter" && mode != "apply" && mode != "launch" && mode != "autostart";
-    if (app && mode != "open" && mode != "preview" && sendTo(mode, rest.empty() ? "raise" : rest)) return 0;
+    if (app && mode != "open" && mode != "preview" && mode != "play" && sendTo(mode, rest.empty() ? "raise" : rest)) return 0;
 
     qputenv("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1");
     qputenv("QT_QUICK_CONTROLS_STYLE", "Basic");
@@ -146,7 +150,7 @@ int main(int argc, char **argv)
     QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
     QGuiApplication g(argc, argv);
     g.setApplicationName("nexos-" + QString::fromStdString(mode));
-    g.setDesktopFileName(mode == "shell" || mode == "greeter" ? "nexos-shell" : "org.nexos." + QString::fromStdString(mode));
+    g.setDesktopFileName(mode == "shell" || mode == "greeter" ? "nexos-shell" : mode == "play" && argc > 4 ? "nexos.app." + QString::fromUtf8(argv[4]) : "org.nexos." + QString::fromStdString(mode));
     g.setQuitOnLastWindowClosed(app);
     QIcon::setThemeSearchPaths(QStringList{QDir::homePath() + "/.local/share/icons", QDir::homePath() + "/.local/share/flatpak/exports/share/icons", "/var/lib/flatpak/exports/share/icons", "/usr/share/icons", "/usr/local/share/icons"});
     QIcon::setThemeName("Nexos");
@@ -167,7 +171,7 @@ int main(int argc, char **argv)
     if (mode == "shell") notifs = std::make_unique<Notifs>();
 
     QLocalServer srv;
-    if (mode != "greeter" && mode != "open") {
+    if (mode != "greeter" && mode != "open" && mode != "play") {
         QLocalServer::removeServer(QString::fromStdString(sockPath(mode)));
         srv.listen(QString::fromStdString(sockPath(mode)));
         QObject::connect(&srv, &QLocalServer::newConnection, &g, [&] {
@@ -186,6 +190,8 @@ int main(int argc, char **argv)
     qmlRegisterType<NoteTool>("Nexos.Native", 1, 0, "NoteTool");
     qmlRegisterType<Camera>("Nexos.Native", 1, 0, "Webcam");
     qmlRegisterType<Memo>("Nexos.Native", 1, 0, "Memo");
+    qmlRegisterType<Stage>("Nexos.Native", 1, 0, "Stage");
+    qmlRegisterType<Pad>("Nexos.Native", 1, 0, "Pad");
     qmlRegisterType<Vault>("Nexos.Native", 1, 0, "Vault");
     qmlRegisterType<Sketch>("Nexos.Native", 1, 0, "Sketch");
     qmlRegisterType<Voice>("Nexos.Native", 1, 0, "Voice");

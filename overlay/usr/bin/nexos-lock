@@ -1,5 +1,6 @@
 #!/bin/sh
 # Lock the screen.   nexos-lock prepare   only gets the picture ready, so that locking is instant later
+[ "$(id -un)" = guest ] && exit 0   # a guest has no password to come back with
 T=6; if [ "$1" = prepare ]; then P=1; T=120; else P=; pgrep -u "$(id -u)" -x swaylock >/dev/null && exit 0; fi
 C="$HOME/.config/nexos/settings.json"; D=$(jq -r '.dark' "$C" 2>/dev/null); A=$(jq -r '.accent' "$C" 2>/dev/null | tr -d '#'); W=$(jq -r '.wallpaper' "$C" 2>/dev/null)
 [ "$D" = true ] && W=$(jq -r 'if .wallpaperAuto then .wallpaperDark else .wallpaper end' "$C")

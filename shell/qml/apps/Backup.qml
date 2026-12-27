@@ -29,6 +29,7 @@ AppWindow {
     function go(i) { i = Math.max(0, Math.min(all.length - 1, i)); if (i === at) return; const older = i > at; fly.older = older; at = i; fly.restart(); open(dir) }
     function back_(how) { const l = Object.keys(picked); sure.close(); busy = true; Sys.run(["nexos-backup", "back", snap.id, how].concat(l), (c, o) => { busy = false; lines(o, x => { if (x.done) { picked = {}; say(x.files ? (x.files === 1 ? "One file is" : x.files + " files are") + " back." : "It's the same as what you have now.") } else if (x.error) say(why[x.error] || x.error) }) }) }
     property bool busy: false
+    Live { key: "backup"; on: !!w.job; icon: "backup"; title: "Backing up"; sub: "To " + (w.st && w.st.name || "your drive"); p: w.job && w.job.of ? w.job.p / w.job.of : -1; app: "nexos-backup" }
     onClosing: { if (proc) Sys.stopStream(proc) }
 
     // ------------------------------------------------------------ nothing set up yet

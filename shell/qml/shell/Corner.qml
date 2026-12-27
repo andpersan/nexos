@@ -16,5 +16,5 @@ Window {
     LS.Window.keyboardInteractivity: LS.Window.KeyboardInteractivityNone
     width: 3; height: 3; color: "transparent"; visible: act !== "none" && shell.ready
     MouseArea { anchors.fill: parent; hoverEnabled: true; onEntered: rest.restart(); onExited: rest.stop(); onClicked: { rest.stop(); if (w.at === "TL") w.shell.toggle("logo", 8) } }
-    Timer { id: rest; interval: 320; onTriggered: w.shell.command(w.act) }
+    Timer { id: rest; interval: Config.cornerWait === undefined ? 320 : Math.max(1, Config.cornerWait); onTriggered: { w.shell.glow(w.at); w.shell.corner(w.act) } }
 }

@@ -1,0 +1,5 @@
+#!/bin/bash
+# What everybody may change about themselves without an administrator: the little picture on the sign-in screen
+set -u; export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C.UTF-8
+[ "$(id -u)" = 0 ] && [ -n "${PKEXEC_UID:-}" ] || exit 1; WHO=$(id -nu "$PKEXEC_UID"); . /usr/lib/nexos/people.sh
+[ "${1:-}" = face ] && [ -n "$WHO" ] && [ "$WHO" != root ] && [ "$WHO" != guest ] && face "$WHO" "${2:-}" "${3:-}"

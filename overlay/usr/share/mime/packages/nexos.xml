@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-nexapp">
+    <comment>App Maker project</comment>
+    <sub-class-of type="application/zip"/>
+    <icon name="nexos-maker"/>
+    <glob pattern="*.nexapp" weight="80"/>
+  </mime-type>
+</mime-info>

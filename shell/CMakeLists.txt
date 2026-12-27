@@ -26,7 +26,7 @@ qt_add_resources(nexos symf PREFIX "/" BASE ${CMAKE_SOURCE_DIR}/../assets/icons 
 qt_add_resources(nexos emoji PREFIX "/" BASE ${CMAKE_SOURCE_DIR}/../assets FILES ${CMAKE_SOURCE_DIR}/../assets/emoji.json)
 qt_add_resources(nexos logo PREFIX "/" BASE ${CMAKE_SOURCE_DIR}/../assets FILES ${CMAKE_SOURCE_DIR}/../assets/logo/nexos-mark.svg ${CMAKE_SOURCE_DIR}/../assets/logo/nexos-mark-white.svg ${CMAKE_SOURCE_DIR}/../assets/logo/glow.png ${CMAKE_SOURCE_DIR}/../assets/logo/orb-a.png ${CMAKE_SOURCE_DIR}/../assets/logo/orb-b.png ${CMAKE_SOURCE_DIR}/../assets/logo/orb-c.png)
 target_compile_definitions(nexos PRIVATE NEXOS_VERSION="${PROJECT_VERSION}")
-target_link_libraries(nexos PRIVATE Qt6::Core Qt6::Gui Qt6::GuiPrivate Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus Qt6::Network Qt6::Svg Qt6::WaylandClient LayerShellQt::Interface PkgConfig::WL ${CMAKE_DL_LIBS})
+target_link_libraries(nexos PRIVATE Qt6::Core Qt6::Gui Qt6::GuiPrivate Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus Qt6::Network Qt6::Svg Qt6::WaylandClient LayerShellQt::Interface PkgConfig::WL z ${CMAKE_DL_LIBS})
 install(TARGETS nexos RUNTIME DESTINATION bin)
 
 # Lets the window manager draw with the processor on screens without 3D

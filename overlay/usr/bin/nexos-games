@@ -1,0 +1,94 @@
+#!/usr/bin/python3 -I
+"""Finds the games of Steam, Heroic (Epic, GOG, Amazon) and Lutris, and how long every game was played.
+
+  nexos-games list             one line of JSON
+  nexos-games run <id>         starts a game from that list, like steam:620
+"""
+import glob, json, os, re, sqlite3, subprocess, sys, time
+HOME = os.path.expanduser("~"); V = HOME + "/.var/app/"
+def text(p):
+    try: return open(p, encoding="utf-8", errors="replace").read()
+    except OSError: return ""
+def load(p):
+    try: return json.load(open(p, encoding="utf-8"))
+    except (OSError, ValueError): return None
+def vdf(t): # Valve's own way of writing things down: "key" "value" and "key" { … }
+    out = {}; at = [out]; key = None
+    for m in re.finditer(r'"((?:\\.|[^"\\])*)"|([{}])', t):
+        if m.group(2) == "{": n = {}; at[-1][key or ""] = n; at.append(n); key = None
+        elif m.group(2) == "}": at.pop() if len(at) > 1 else None; key = None
+        elif key is None: key = m.group(1).lower()
+        else: at[-1][key] = m.group(1).replace("\\\\", "\\").replace('\\"', '"'); key = None
+    return out
+def first(*l): return next((p for p in l if p and os.path.exists(p)), "")
+def steam():
+    out = []; seen = set(); flat = V + "com.valvesoftware.Steam/.local/share/Steam"
+    for root in (flat, HOME + "/.local/share/Steam", HOME + "/.steam/steam", HOME + "/.steam/debian-installation"):
+        r = os.path.realpath(root)
+        if r in seen or not os.path.isdir(r + "/steamapps"): continue
+        seen.add(r); libs = [r] + [d["path"] for d in vdf(text(r + "/steamapps/libraryfolders.vdf")).get("libraryfolders", {}).values() if isinstance(d, dict) and d.get("path")]; mins = {}
+        for f in glob.glob(r + "/userdata/*/config/localconfig.vdf"):
+            n = vdf(text(f))
+            for k in ("userlocalconfigstore", "software", "valve", "steam", "apps"): n = n.get(k, {}) if isinstance(n, dict) else {}
+            for i, a in n.items():
+                if isinstance(a, dict): mins[i] = max(mins.get(i, 0), int(a.get("playtime") or 0))
+        for lib in dict.fromkeys(os.path.realpath(x) for x in libs):
+            for f in glob.glob(lib + "/steamapps/appmanifest_*.acf"):
+                a = vdf(text(f)).get("appstate", {}); i, n = a.get("appid", ""), a.get("name", "")
+                if not i.isdigit() or not n or re.match(r"(Proton|Steam Linux Runtime|Steamworks|SteamVR)", n) or any(g["id"] == "steam:" + i for g in out): continue
+                c = r + "/appcache/librarycache/"; pick = lambda k: first(f"{c}{i}/{k}.jpg", f"{c}{i}_{k}.jpg", *(glob.glob(f"{c}{i}/*/{k}.jpg") + glob.glob(f"{c}{i}/*/{k}.png")))
+                state = int(a.get("stateflags") or 0); size = int(a.get("bytestodownload") or 0); got = int(a.get("bytesdownloaded") or 0)
+                out.append(dict(id="steam:" + i, name=n, src="Steam", cover=pick("library_600x900") or pick("library_capsule"), wide=pick("library_hero"), win="steam_app_" + i, last=int(a.get("lastplayed") or 0), min=mins.get(i, 0), ready=bool(state & 4) or size == 0, part=got / size if size and not state & 4 else 1,
+                    flat=r.startswith(os.path.realpath(V)) if os.path.exists(V) else False))
+    return out
+def heroic():
+    out = []
+    for b in (V + "com.heroicgameslauncher.hgl/config/heroic", HOME + "/.config/heroic"):
+        if not os.path.isdir(b): continue
+        lib = {}
+        for f, src in (("legendary_library", "Epic"), ("gog_library", "GOG"), ("nile_library", "Amazon")):
+            for g in ((load(f"{b}/store_cache/{f}.json") or {}).get("library") or (load(f"{b}/store_cache/{f}.json") or {}).get("games") or []): lib[g.get("app_name")] = (g, src)
+        have = set((load(b + "/legendaryConfig/legendary/installed.json") or load(b + "/../legendary/installed.json") or {}).keys())
+        have |= {g.get("appName") for g in (load(b + "/gog_store/installed.json") or {}).get("installed", [])} | {g.get("id") for g in (load(b + "/nile_config/nile/installed.json") or []) if isinstance(g, dict)}
+        times = load(b + "/store/timestamp.json") or {}
+        for i in have:
+            g, src = lib.get(i, ({}, "Epic")); t = times.get(i) or {}; last = 0
+            try: last = int(time.mktime(time.strptime(str(t.get("lastPlayed", ""))[:19], "%Y-%m-%dT%H:%M:%S")))
+            except ValueError: pass
+            if i and g.get("title"): out.append(dict(id="heroic:" + i, name=g["title"], src=src, cover=g.get("art_square") or "", wide=g.get("art_cover") or "", win="", last=last, min=int(t.get("totalPlayed") or 0), ready=True, part=1, flat=b.startswith(V)))
+    return out
+def lutris():
+    out = []
+    for b, c in ((V + "net.lutris.Lutris/data/lutris", V + "net.lutris.Lutris/"), (HOME + "/.local/share/lutris", "")):
+        if not os.path.exists(b + "/pga.db"): continue
+        try:
+            q = sqlite3.connect(f"file:{b}/pga.db?mode=ro", uri=True)
+            for slug, name, last, hours in q.execute("select slug, name, coalesce(lastplayed, 0), coalesce(playtime, 0) from games where installed = 1"):
+                if slug and name: out.append(dict(id="lutris:" + slug, name=name, src="Lutris", cover=first(f"{b}/coverart/{slug}.jpg", f"{c}cache/lutris/coverart/{slug}.jpg", f"{HOME}/.cache/lutris/coverart/{slug}.jpg"), wide=first(f"{b}/banners/{slug}.jpg"), win="", last=int(last), min=int(float(hours) * 60), ready=True, part=1, flat=bool(c)))
+        except sqlite3.Error: pass
+    return out
+def played(): # what Screen Time wrote down
+    use = {}
+    for f in sorted(glob.glob(HOME + "/.local/share/nexos/usage/*.json")):
+        d = load(f) or {}
+        try: day = int(time.mktime(time.strptime(os.path.basename(f)[:10], "%Y-%m-%d")))
+        except ValueError: continue
+        for a, s in (d.get("apps") or {}).items():
+            u = use.setdefault(a, dict(sec=0, last=0)); u["sec"] += s; u["last"] = max(u["last"], (d.get("last") or {}).get(a, day))
+    return use
+def run(i):
+    kind, _, k = i.partition(":"); g = next((g for f in (steam, heroic, lutris) for g in f() if g["id"] == i), None)
+    if not g: sys.exit("That game isn't here any more.")
+    app, url = {"steam": ("com.valvesoftware.Steam", f"steam://rungameid/{k}"), "heroic": ("com.heroicgameslauncher.hgl", f"heroic://launch/{k}"), "lutris": ("net.lutris.Lutris", f"lutris:rungame/{k}")}[kind]
+    cmd = ["flatpak", "run", app, url] if g["flat"] else [{"steam": "steam", "heroic": "heroic", "lutris": "lutris"}[kind], url]
+    subprocess.Popen(cmd, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+def all_():
+    out = []
+    for f in (steam, heroic, lutris):
+        try: out += f()
+        except Exception as e: print(f"{f.__name__}: {e}", file=sys.stderr)   # one broken file shouldn't hide the others
+    return out
+a = sys.argv[1:]
+if a[:1] == ["run"] and len(a) == 2: run(a[1])
+elif a[:1] == ["list"]: print(json.dumps(dict(games=all_(), played=played())))
+else: sys.exit(__doc__)

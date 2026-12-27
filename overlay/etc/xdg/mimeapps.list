@@ -1,4 +1,5 @@
 [Default Applications]
+application/x-nexapp=nexos-maker.desktop
 inode/directory=thunar.desktop
 text/plain=org.nexos.text.desktop
 text/markdown=org.nexos.text.desktop

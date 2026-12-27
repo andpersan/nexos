@@ -21,6 +21,7 @@ AppWindow {
     function mount() { if (!drive || drive.path) return; Sys.run(["nexos-transfer", "mount", drive.dev], () => look()) }
     function run(cmd, kind) { page = "work"; began = Date.now(); job = { kind: kind, p: 0, of: 1, f: "" }; end = null
         proc = Sys.stream(cmd, t => lines(t, o => { if (o.of !== undefined) job = Object.assign({}, job, o); else if (o.flush) job = Object.assign({}, job, { f: "Making sure everything is on the drive…" }); else if (o.app) job = Object.assign({}, job, { app: o.app, i: o.i, all: o.all }); else if (o.done || o.error || o.stopped) end = o }), () => { proc = null; if (!end) end = { error: "?" }; end.kind = kind; page = end.stopped ? "home" : "done" }) }
+    Live { key: "transfer"; on: w.page === "work"; icon: "disk"; title: w.job.kind === "pack" ? "Packing for the other computer" : "Bringing your things over"; sub: w.job.app || ""; p: w.job.of > 1 ? (w.job.p || 0) / w.job.of : -1; app: "nexos-transfer" }
     function stop() { if (proc) { const p = proc; proc = null; if (w.page === "work") page = "home"; Sys.stopStream(p) } }
     readonly property string left: { const s = (Date.now() - began) / 1000, p = job.p || 0; if (s < 5 || p < 1e6) return ""; const l = (job.of - p) / (p / s); return l < 60 ? ", less than a minute left" : ", about " + (l < 5400 ? Math.ceil(l / 60) + " minutes" : (l / 3600).toFixed(1) + " hours") + " left" }
     Component.onCompleted: { if (Args[0] === "bring") bring(); else if (Args[0] === "pack") pack() }

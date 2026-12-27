@@ -1,13 +1,16 @@
 #!/bin/sh
 # Starts the screen saver and locks the screen when nobody is there. Run again after a setting changed.
+#   nexos-idle game    while a game runs: only locks when the computer goes to sleep. A controller doesn't count as the mouse.
 exec 9> "$XDG_RUNTIME_DIR/nexos-idle.lock"; flock -w 5 9   # two settings changed at once: one after the other
 P="$XDG_RUNTIME_DIR/nexos-idle.pid"; [ -s "$P" ] && kill "$(cat "$P")" 2>/dev/null; rm -f "$P"
 C="$HOME/.config/nexos/settings.json"
 num() { V=$(jq -r ".$1 // $2" "$C" 2>/dev/null); case "$V" in ''|*[!0-9]*) V=$2;; esac; echo "$V"; }
 S=$(num saverAfter 5); L=$(num lockAfter 10); [ "$(jq -r '.saver // "flow"' "$C" 2>/dev/null)" = none ] && S=0; [ -d /run/live/medium ] && { L=0; S=0; }   # not from the disc: somebody may be watching the installer
+G=0; [ "$1" = game ] && { G=1; S=0; }
 set --
 [ "$S" -gt 0 ] && { [ "$L" = 0 ] || [ "$S" -lt "$L" ]; } && set -- timeout $((S*60)) 'nexos msg saver' resume 'nexos msg saver-off'
-[ "$L" -gt 0 ] && set -- "$@" timeout $((L*60)) nexos-lock before-sleep nexos-lock
+if [ "$G" = 1 ]; then [ "$L" -gt 0 ] && set -- before-sleep nexos-lock
+elif [ "$L" -gt 0 ]; then set -- "$@" timeout $((L*60)) nexos-lock before-sleep nexos-lock; fi
 [ $# = 0 ] && exit 0
 setsid swayidle -w "$@" >/dev/null 2>&1 </dev/null 9>&- &
 echo $! > "$P"
