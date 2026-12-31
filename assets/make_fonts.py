@@ -7,6 +7,7 @@
                                    cjk/          NotoSansCJK-Regular.ttc and -Bold.ttc from the package fonts-noto-cjk, for Korean
                                    jigmo/        Jigmo*.ttf from https://kamichikoichi.github.io/jigmo/
                                    gardiner/     NewGardiner.ttf from https://nederhof.github.io/newgardiner/
+                                   seal/         LXGWSeal-Regular.ttf from https://github.com/lxgw/LxgwSeal
                                    unifont/      unifont-*.otf unifont_upper-*.otf from https://ftpmirror.gnu.org/unifont/
 
 Everything a Debian package already has stays out. What's left is taken from the best-looking source that has it."""
@@ -73,6 +74,7 @@ for p in sorted(glob.glob(SRC + "noto/*.ttf")):
 for f, fam in (("Jigmo", "Nexos Han"), ("Jigmo2", "Nexos Han 2"), ("Jigmo3", "Nexos Han 3")): cut(f"{SRC}jigmo/{f}.ttf", cmap(f"{SRC}jigmo/{f}.ttf") & left, fam.replace(" ", ""), fam, False)
 # 3. Egyptian signs
 p = SRC + "gardiner/NewGardiner.ttf"; cut(p, {c for c in cmap(p) & left if 0x13000 <= c <= 0x143FF}, "NexosEgyptian", "Nexos Egyptian", False)
+p = SRC + "seal/LXGWSeal-Regular.ttf"; cut(p, {c for c in cmap(p) & left if 0x3D000 <= c <= 0x3FC3F}, "NexosSeal", "Nexos Seal", False)   # only the ancient letters: this font also draws today's Chinese that way
 # 4. Unifont has nearly everything, but it's made of pixels: only what nobody else has
 for i, p in enumerate(sorted(glob.glob(SRC + "unifont/unifont*.otf"))): cut(p, cmap(p) & left, f"NexosPixel{i + 1}", f"Nexos Pixel {i + 1}", False)
 # 5. No free font has drawn these yet. A box with the number is better than an empty one

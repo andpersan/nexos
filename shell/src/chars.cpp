@@ -14,7 +14,7 @@ Chars::Chars(QObject *p) : QAbstractListModel(p)
         else if (k == 'g' || k == 'b') {
             const auto c = m_all.mid(i, e - i).split('\t');
             if (k == 'b') { const auto r = c[1].split('-'); m_blocks.push_back({r[0].toUInt(nullptr, 16), r[1].toUInt(nullptr, 16), QString::fromUtf8(c[2])}); }
-            else { const QString id = c[1]; m_groups[id] = c[4]; int n = 0; for (const auto &r : c[4].split(',')) { const auto x = r.split('-'); n += x.size() > 1 ? int(x[1].toUInt(nullptr, 16) - x[0].toUInt(nullptr, 16)) + 1 : 1; } m_groupList << QVariantMap{{"id", id}, {"section", QString(c[2])}, {"name", QString::fromUtf8(c[3])}, {"n", n}, {"look", QString::fromUtf8(c[5])}, {"also", c.size() > 6 ? QString(c[6]) : QString()}}; }
+            else { const QString id = c[1]; m_groups[id] = c[4]; int n = 0; for (const auto &r : c[4].split(',')) { const auto x = r.split('-'); m_have.push_back({x[0].toUInt(nullptr, 16), x.last().toUInt(nullptr, 16)}); n += x.size() > 1 ? int(x[1].toUInt(nullptr, 16) - x[0].toUInt(nullptr, 16)) + 1 : 1; } m_groupList << QVariantMap{{"id", id}, {"section", QString(c[2])}, {"name", QString::fromUtf8(c[3])}, {"n", n}, {"look", QString::fromUtf8(c[5])}, {"also", c.size() > 6 ? QString(c[6]) : QString()}}; }
         } else if (e > i) { const int a = int(m_all.indexOf('\t', i)), b = int(m_all.indexOf('\t', a + 1)); m_lines.push_back({char32_t(m_all.mid(i, a - i).toUInt(nullptr, 16)), i, a + 1, b < 0 || b > e ? e : b + 1, e}); }
         i = e + 1;
     }
@@ -70,7 +70,7 @@ std::vector<char32_t> Chars::search(const QString &q) const
     // one character: itself, and the same letter with accents
     if (u.size() == 1) { out.push_back(u[0]); for (const auto &v : like(int(u[0]))) if (char32_t(v.toInt()) != u[0]) out.push_back(char32_t(v.toInt())); letter = out.size() > 1; }
     else if (u.size() <= 4 && std::all_of(u.begin(), u.end(), [](uint c) { return c > 0x7F; })) for (const auto c : u) out.push_back(c);
-    if (const auto m = num.match(m_query); m.hasMatch() && (!m.captured(1).isEmpty() || m.captured(2).size() >= 4)) { const char32_t c = m.captured(2).toUInt(nullptr, 16); if (c <= 0x10FFFF && (line(c) || QChar::category(c) != QChar::Other_NotAssigned)) out.push_back(c); }
+    if (const auto m = num.match(m_query); m.hasMatch() && (!m.captured(1).isEmpty() || m.captured(2).size() >= 4)) { const char32_t c = m.captured(2).toUInt(nullptr, 16); if (have(c)) out.push_back(c); }
     if (!letter && m_query.size() > 1) {
         const QByteArray whole = m_query.toLower().toUtf8(); QList<QByteArray> words; for (const auto &w : m_query.toLower().split(' ', Qt::SkipEmptyParts)) if (w != "sign" && w != "symbol" && w != "with" && w != "letter" && w != "the" && w != "character") words << w.toUtf8(); if (words.isEmpty()) words << whole;
         const QByteArrayView all(m_all); const auto part = [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || uchar(c) > 127; }; std::vector<std::pair<int, char32_t>> hit;

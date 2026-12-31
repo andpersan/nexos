@@ -44,5 +44,6 @@ private:
     static QString look(char32_t c); static QString tag(char32_t c);
     static char32_t base(char32_t c);
     QByteArray m_all; std::vector<Line> m_lines; struct Block { char32_t a, b; QString name; }; std::vector<Block> m_blocks;
-    QHash<QString, QByteArray> m_groups; QVariantList m_groupList; QString m_group, m_query; std::vector<char32_t> m_list; QSet<char32_t> m_emoji;
+    QHash<QString, QByteArray> m_groups; QVariantList m_groupList; QString m_group, m_query; std::vector<char32_t> m_list; QSet<char32_t> m_emoji; std::vector<std::pair<char32_t, char32_t>> m_have;
+    bool have(char32_t c) const { for (const auto &r : m_have) if (c >= r.first && c <= r.second) return true; return false; }   // Qt only knows the characters from its own year
 };
