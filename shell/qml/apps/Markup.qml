@@ -11,6 +11,8 @@ AppWindow {
     function done(t) { note = t; nt.restart() }
     function save() { if (sk.save(file)) { saved = true; done("Saved") } else done("Couldn't save it here") }
     function copy(then) { const t = Sys.env("XDG_RUNTIME_DIR") + "/nexos-markup.png"; if (sk.save(t)) Sys.run(["sh", "-c", "wl-copy --type image/png < \"$1\"", "sh", t], () => { if (then) then() }); done("Copied") }
+    function print_() { typing.finish(); const t = Sys.env("XDG_RUNTIME_DIR") + "/" + w.file.split("/").pop().replace(/\.[^.]*$/, "") + ".png"; if (sk.save(t)) Sys.spawn(["nexos", "print", t]) }
+    Shortcut { sequences: [StandardKey.Print]; onActivated: w.print_() }
     Timer { id: nt; interval: 2200; onTriggered: w.note = "" }
     Rectangle { width: parent.width; height: 56; color: Theme.side; Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.line } MouseArea { anchors.fill: parent; onPressed: w.startSystemMove() }
         Row { x: Theme.buttonsRight ? 14 : 92; anchors.verticalCenter: parent.verticalCenter; spacing: 3
@@ -21,7 +23,7 @@ AppWindow {
             Repeater { model: [1, 2, 3.4]; Rectangle { required property real modelData; width: 26; height: 36; radius: 8; color: sk.thick === modelData ? Theme.press : "transparent"; Rectangle { anchors.centerIn: parent; width: 5 + parent.modelData * 3; height: width; radius: width / 2; color: Theme.text } MouseArea { anchors.fill: parent; onClicked: sk.thick = parent.modelData } } } }
         Row { anchors.right: parent.right; anchors.rightMargin: 14 + w.endPad; anchors.verticalCenter: parent.verticalCenter; spacing: 6
             Btn { flat: true; implicitWidth: 34; icon: "undo"; enabled: sk.canUndo; onClicked: sk.undo() } Btn { flat: true; implicitWidth: 34; icon: "redo"; enabled: sk.canRedo; onClicked: sk.redo() }
-            Btn { text: "Copy"; onClicked: { typing.finish(); w.copy() } } Btn { primary: true; text: "Save"; enabled: !w.saved; onClicked: { typing.finish(); w.save() } } } }
+            Btn { flat: true; implicitWidth: 34; icon: "printer"; onClicked: w.print_() } Btn { text: "Copy"; onClicked: { typing.finish(); w.copy() } } Btn { primary: true; text: "Save"; enabled: !w.saved; onClicked: { typing.finish(); w.save() } } } }
     Rectangle { y: 56; width: parent.width; height: parent.height - 56; color: Theme.dark ? "#14161B" : "#DDE1E9"
         Sketch { id: sk; anchors.fill: parent; anchors.margins: 22; source: w.file; tool: "pen"; color: "#EB4D4B"; thick: 2
             onDrawn: w.saved = !canUndo

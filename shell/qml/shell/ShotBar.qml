@@ -18,7 +18,7 @@ Window {
     LS.Window.exclusionZone: -1
     LS.Window.scope: "nexos-glass-shot"
     LS.Window.keyboardInteractivity: open && !count ? LS.Window.KeyboardInteractivityExclusive : LS.Window.KeyboardInteractivityNone
-    width: 790; height: 330; color: "transparent"; visible: true
+    width: 880; height: 330; color: "transparent"; visible: true
     Component.onCompleted: { on = 1; box.forceActiveFocus(); region() }
     onVisibleChanged: if (visible) Qt.callLater(region)
     Behavior on on { NumberAnimation { duration: Theme.t(w.open ? 240 : 100); easing.type: w.open ? Easing.OutBack : Easing.InCubic } }
@@ -29,7 +29,7 @@ Window {
     function go() { Config.set("shotMode", mode); menu = ""; const d = Config.shotDelay || 0; if (d) { count = d; tick.start() } else fire() }
     Timer { id: tick; interval: 1000; repeat: true; onTriggered: if (--w.count <= 0) { stop(); w.fire() } }
     function fire() { const m = mode, s = shell; close(); s.soon(() => m.startsWith("record") ? s.record(m === "recordarea" ? "area" : "full") : Sys.spawn(["nexos-screenshot", m]), 260) }
-    readonly property var modes: [["full", "Whole screen", "display"], ["window", "A window", "window"], ["area", "Part of it", "area"], [], ["record", "Record screen", "record"], ["recordarea", "Record part", "video-cam"]]
+    readonly property var modes: [["full", "Whole screen", "display"], ["window", "A window", "window"], ["area", "Part of it", "area"], ["text", "Copy text", "scantext"], [], ["record", "Record screen", "record"], ["recordarea", "Record part", "video-cam"]]
     Glass {
         id: box; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - height - 8 + (1 - w.on) * 40; opacity: w.on; radius: 22; height: 78; width: (w.count ? cd.width : row.width) + 28; focus: true; color: Theme.solid ? Theme.glass : Theme.dark ? "#D11E212A" : "#D6F6F8FC"
         onWidthChanged: w.region(); onXChanged: w.region()
@@ -47,7 +47,7 @@ Window {
                         MouseArea { id: mm; anchors.fill: parent; hoverEnabled: true; onClicked: w.mode = mi.modelData[0]; onDoubleClicked: w.go() } } } }
             Item { width: 13; height: 60; Rectangle { anchors.centerIn: parent; width: 1; height: 44; color: Theme.line } }
             Rectangle { width: 84; height: 60; radius: 13; color: w.menu || om.containsMouse ? Theme.hover : "transparent"; Sym { anchors.horizontalCenter: parent.horizontalCenter; y: 9; name: "control"; s: 22 } Txt { y: 37; width: parent.width; horizontalAlignment: Text.AlignHCenter; text: "Options"; font.pixelSize: 11; font.weight: Font.Medium } MouseArea { id: om; anchors.fill: parent; hoverEnabled: true; onClicked: w.menu = w.menu ? "" : "options" } }
-            Btn { y: 13; primary: true; implicitHeight: 34; implicitWidth: 98; text: w.film ? "Record" : "Capture"; onClicked: w.go() } } }
+            Btn { y: 13; primary: true; implicitHeight: 34; implicitWidth: 98; text: w.film ? "Record" : w.mode === "text" ? "Copy text" : "Capture"; onClicked: w.go() } } }
     function step(n) { const l = modes.filter(m => m.length).map(m => m[0]); mode = l[(l.indexOf(mode) + n + l.length) % l.length] }
     Glass { visible: w.menu !== ""; width: 250; height: oc.height + 16; anchors.right: box.right; anchors.rightMargin: 20; anchors.bottom: box.top; anchors.bottomMargin: 8; radius: 14; color: Theme.dark ? "#F0242730" : "#F5F8FAFD"
         Column { id: oc; x: 8; y: 8; width: parent.width - 16

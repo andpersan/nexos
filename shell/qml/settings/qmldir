@@ -1,3 +1,8 @@
 People 1.0 People.qml
 ScreenTime 1.0 ScreenTime.qml
 Limits 1.0 Limits.qml
+Motion 1.0 Motion.qml
+AdBlock 1.0 AdBlock.qml
+Undo 1.0 Undo.qml
+Printers 1.0 Printers.qml
+Vr 1.0 Vr.qml

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Copy Text
+Comment=Take the text out of pictures and off the screen
+Exec=nexos textin %f
+Icon=nexos-text-from
+Categories=Utility;Graphics;
+Keywords=ocr;scan;read;text;extract;live text;picture;
+MimeType=image/png;image/jpeg;
+StartupWMClass=org.nexos.textin

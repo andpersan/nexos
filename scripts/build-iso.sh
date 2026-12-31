@@ -41,6 +41,7 @@ in_ bash -euc '
   for d in /usr/lib/os-release /etc/issue; do dpkg-divert --quiet --add --rename --divert $d.debian $d; done
   cp /usr/lib/nexos/os-release /usr/lib/os-release; ln -sf ../usr/lib/os-release /etc/os-release; echo "Nexos \\n \\l" > /etc/issue; : > /etc/motd
   systemctl enable greetd NetworkManager bluetooth systemd-timesyncd >/dev/null 2>&1; systemctl set-default graphical.target >/dev/null 2>&1; systemctl disable accounts-daemon udisks2 lxc-monitord waydroid-container dnsmasq lxc lxc-net NetworkManager-wait-online >/dev/null 2>&1 || true; systemctl mask lxc-net lxc >/dev/null 2>&1 || true
+  sh /usr/lib/nexos/on-demand.sh >/dev/null 2>&1 || true; systemctl enable nexos-undo-finish.service >/dev/null 2>&1
   systemctl --global enable pipewire pipewire-pulse wireplumber >/dev/null 2>&1 || true; systemctl --global mask filter-chain.service mpris-proxy.service >/dev/null 2>&1 || true
   sed -i "s/^quiet_boot=\"0\"/quiet_boot=\"1\"/" /etc/grub.d/10_linux
   sed -i "s/GRUB_DISTRIBUTOR} GNU.Linux\"/GRUB_DISTRIBUTOR}\"/" /etc/grub.d/10_linux

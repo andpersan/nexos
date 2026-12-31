@@ -28,6 +28,8 @@ AppWindow {
         if (old && old !== p) { Sys.run(["rm", "-f", old]); if (pins.value.pins.indexOf(old) >= 0) pins.put({ pins: pins.value.pins.map(x => x === old ? p : x) }) } if (open_ !== p) open_ = p; fresh = false; again.restart() }
     Timer { id: saver; interval: 900; onTriggered: w.keep() }
     onClosing: keep()
+    function print_() { keep(); if (open_) Sys.spawn(["nexos", "print", open_]) }
+    Shortcut { sequences: [StandardKey.Print]; onActivated: w.print_() }
     function drop(p) { if (p === open_) { saver.stop(); dirty = false; open_ = "" } Sys.run(["gio", "trash", p], () => again.restart()) }
     function pin(p) { const l = pins.value.pins; pins.put({ pins: l.indexOf(p) >= 0 ? l.filter(x => x !== p) : l.concat([p]) }) }
     function when(t) { const d = new Date(t), n = Sys.now; return d.toDateString() === n.toDateString() ? Sys.fmt(d, Config.clock24 ? "HH:mm" : "h:mm AP") : n - d < 5184e5 ? Sys.fmt(d, "dddd") : Sys.fmt(d, "MMM d") }
@@ -55,6 +57,7 @@ AppWindow {
                 component T: Rectangle { id: t; property string k; property string l; property string sym; property string tip; width: l.length > 2 ? lt.implicitWidth + 18 : 32; height: 30; radius: 8; readonly property bool on: w.now[k] === true; color: on ? Theme.a(Theme.accent, .18) : tm.containsMouse ? Theme.hover : "transparent"; Txt { id: lt; visible: !!t.l; anchors.centerIn: parent; text: t.l; color: t.on ? Theme.accent : Theme.text; font.weight: t.k === "bold" || t.k === "title" ? Font.Bold : Font.DemiBold; font.italic: t.k === "italic"; font.underline: t.k === "underline"; font.strikeout: t.k === "strike"; font.pixelSize: t.k === "title" ? 14 : 13 } Sym { visible: !!t.sym; anchors.centerIn: parent; name: t.sym; s: 17; color: t.on ? Theme.accent : Theme.text } MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; onClicked: w.style(t.k) } Accessible.name: tip }
                 component Gap: Item { width: 12; height: 30; Rectangle { anchors.centerIn: parent; width: 1; height: 20; color: Theme.line } }
                 T { k: "title"; l: "Title" } T { k: "head"; l: "Heading" } T { k: "body"; l: "Text" } Gap {} T { k: "bold"; l: "B" } T { k: "italic"; l: "I" } T { k: "underline"; l: "U" } T { k: "strike"; l: "S" } T { k: "mark"; sym: "marker"; tip: "Highlight" } Gap {} T { k: "check"; sym: "checklist"; tip: "Checklist" } T { k: "bullet"; sym: "list"; tip: "List" } T { k: "number"; l: "1." } }
+            Btn { anchors.right: parent.right; anchors.rightMargin: 12 + w.endPad; anchors.verticalCenter: parent.verticalCenter; flat: true; implicitWidth: 34; icon: "printer"; enabled: w.open_ !== "" || w.dirty; onClicked: w.print_() }
             Txt { visible: w.plain; x: 24; anchors.verticalCenter: parent.verticalCenter; color: Theme.sub; text: "A plain text file" } }
         Flickable { id: fl; y: 50; width: parent.width; height: parent.height - 50; contentHeight: ta.height + 40; clip: true; boundsBehavior: Flickable.StopAtBounds; ScrollBar.vertical: ScrollBar {}
             function follow(r) { if (contentY > r.y) contentY = Math.max(0, r.y - 10); else if (contentY + height < r.y + r.height + 30) contentY = r.y + r.height + 30 - height }

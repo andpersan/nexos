@@ -4,6 +4,9 @@
 #include "guard.h"
 #include "pad.h"
 #include "chars.h"
+#include "vulkan.h"
+#include "paper.h"
+#include "reader.h"
 #include "stage.h"
 #include "config.h"
 #include "greetd.h"
@@ -120,6 +123,9 @@ int main(int argc, char **argv)
     if (mode == "msg") return sendTo("shell", rest) ? 0 : 1;
     if (mode == "probe-gl") return probeGl();
     if (mode == "lockimage") return lockImage(argc, argv);
+    if (mode == "read-out") { QCoreApplication c(argc, argv); return argc > 2 ? Reader::print(QString::fromLocal8Bit(argv[2]), argc > 3 ? argv[3] : "eng") : 1; }   // the text in a picture
+    if (mode == "to-pdf") return toPdf(argc, argv);
+    if (mode == "probe-vk") return probeVk();
     if (mode == "clip") return runClip(argc, argv);
     if (mode == "rects") return runRects();
     if (mode == "guard") return runGuard(argc, argv);
@@ -194,6 +200,7 @@ int main(int argc, char **argv)
     qmlRegisterType<Stage>("Nexos.Native", 1, 0, "Stage");
     qmlRegisterType<Pad>("Nexos.Native", 1, 0, "Pad");
     qmlRegisterType<Chars>("Nexos.Native", 1, 0, "Chars");
+    qmlRegisterType<Reader>("Nexos.Native", 1, 0, "Reader");
     qmlRegisterType<Vault>("Nexos.Native", 1, 0, "Vault");
     qmlRegisterType<Sketch>("Nexos.Native", 1, 0, "Sketch");
     qmlRegisterType<Voice>("Nexos.Native", 1, 0, "Voice");

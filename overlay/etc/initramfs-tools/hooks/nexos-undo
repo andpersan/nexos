@@ -1,0 +1,6 @@
+#!/bin/sh
+# The tools that going back to an earlier system needs before it starts
+case "$1" in prereqs) exit 0;; esac
+. /usr/share/initramfs-tools/hook-functions
+for b in /usr/bin/busybox /bin/busybox; do [ -x $b ] && { copy_exec $b /usr/lib/nexos/busybox; break; }; done
+exit 0

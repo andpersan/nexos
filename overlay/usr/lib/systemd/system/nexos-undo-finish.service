@@ -1,0 +1,9 @@
+[Unit]
+Description=Put the boot menu in order after going back to an earlier system
+ConditionPathExists=/.nexos-undo/finish
+After=local-fs.target
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/nexos-undo finish
+[Install]
+WantedBy=multi-user.target

@@ -1,5 +1,5 @@
 # --- core
-linux-image-amd64 live-boot live-boot-initramfs-tools systemd-sysv systemd-timesyncd dbus dbus-user-session sudo locales
+linux-image-amd64 busybox live-boot live-boot-initramfs-tools systemd-sysv systemd-timesyncd dbus dbus-user-session sudo locales
 keyboard-configuration console-setup tzdata ca-certificates openssl curl less nano bash-completion kmod udev pciutils usbutils file
 unzip zip 7zip xz-utils zstd jq procps psmisc systemd-zram-generator libpam-systemd
 # --- network
@@ -25,6 +25,8 @@ fonts-inter fonts-jetbrains-mono fonts-noto-color-emoji fonts-noto-core fonts-dr
 firefox-esr thunar thunar-volman thunar-archive-plugin tumbler gvfs gvfs-backends gvfs-fuse file-roller foot mousepad ristretto celluloid
 # --- app compatibility
 flatpak bubblewrap libfuse2t64 fuse3 lxc dnsmasq-base python3 python3-gi python3-dbus gir1.2-gtk-3.0
+# --- printing, and reading text in pictures
+cups cups-client cups-ipp-utils ipp-usb avahi-daemon libnss-mdns poppler-utils tesseract-ocr
 # --- installer
 calamares os-prober grub-efi-amd64 grub-efi-amd64-signed grub-pc-bin shim-signed efibootmgr parted dosfstools e2fsprogs btrfs-progs ntfs-3g
 squashfs-tools rsync cryptsetup cryptsetup-initramfs

@@ -47,6 +47,10 @@
 				<_name>Fire</_name>
 			</desc>
 		</option>
+		<option name="effect_speed" type="double">
+			<_short>Speed of the window effects</_short>
+			<default>1.0</default>
+		</option>
 		<option name="minimize_animation" type="string">
 			<_short>Minimize animation</_short>
 			<default>genie</default>

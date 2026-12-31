@@ -1,0 +1,7 @@
+[Unit]
+Description=New lists for blocking ads
+After=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/nexos-adblock update
+Nice=10

@@ -3,7 +3,7 @@
 # GNUPGHOME has to point at the "Nexos updates" signing key.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
-V=$(cat VERSION); D=out/updates; DEBS="nexos-desktop_${V}_amd64.deb nexos-fonts_$(cat fonts/VERSION)_all.deb"
+V=$(cat VERSION); D=out/updates; DEBS="nexos-desktop_${V}_amd64.deb nexos-fonts_$(cat fonts/VERSION)_all.deb $(awk '!/^#/ && NF { print $1 "_" $2 "_" $3 ".deb" }' extras/VERSIONS | tr '\n' ' ')"
 mkdir -p $D; rm -f $D/*.deb $D/Packages $D/Release $D/InRelease $D/notes.txt
 for f in $DEBS; do cp build/$f $D/$f; dpkg-deb -f $D/$f; echo "Filename: $f"; echo "Size: $(stat -c %s $D/$f)"; echo "SHA256: $(sha256sum $D/$f | cut -d' ' -f1)"; echo; done > $D/Packages
 cp NOTES.md $D/notes.txt

@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
 Name=Phone Screen
-Comment=See and use your Android phone here
+Comment=See your Android phone or iPhone here
 Exec=nexos mirror
 Icon=nexos-mirror
 Categories=Network;Utility;
-Keywords=android;scrcpy;phone;screen;
+Keywords=android;scrcpy;phone;screen;iphone;ipad;airplay;mirroring;uxplay;
 StartupWMClass=org.nexos.mirror

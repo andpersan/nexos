@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=iPhone Screen
+Exec=nexos mirror iphone
+Icon=nexos-mirror
+NoDisplay=true
+StartupWMClass=uxplay

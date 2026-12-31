@@ -31,6 +31,17 @@ UPDATES
 -------
 Nexos tells you when a new version is out. Install it in Settings > Updates.
 
+Before each update Nexos keeps a copy of the system. If something is broken
+afterwards, go back in Settings > Updates, or pick "Go back" in the menu that
+shows when the computer starts. Your files aren't touched.
+
+PRINTING
+--------
+Turn the printer on and connect it to the same network, or plug it in. It shows
+up by itself. Right-click a file and pick Print, or press Ctrl+P.
+In VirtualBox, set Devices > Network > Network Settings > Attached to to
+"Bridged Adapter" first, or Nexos can't see printers and phones in your home.
+
 MOVING YOUR FILES FROM ANOTHER COMPUTER
 ---------------------------------------
 You need a USB stick or a hard drive.

@@ -1,0 +1,113 @@
+#!/usr/bin/python3 -I
+"""Windows games with Proton, without Steam. Uses umu-launcher (github.com/Open-Wine-Components/umu-launcher) and GE-Proton.
+  nexos-proton state                 what's here, as JSON
+  nexos-proton setup                 downloads Proton, one JSON line at a time
+  nexos-proton run <program.exe>     plays it
+  nexos-proton keep <program.exe> <name>    puts it into Games
+  nexos-proton remove                deletes Proton, but not the games"""
+import json, os, re, shutil, struct, subprocess, sys, threading, time
+HOME = os.path.expanduser("~"); DATA = HOME + "/.local/share"; UMU = DATA + "/umu"; CACHE = HOME + "/.cache/umu"; GAMES = HOME + "/Games/Windows"
+def say(**o): print(json.dumps(o, ensure_ascii=False), flush=True)
+def size(*l):
+    n = 0
+    for p in l:
+        for d, _, fs in os.walk(p):
+            for f in fs:
+                try: n += os.lstat(os.path.join(d, f)).st_blocks * 512
+                except OSError: pass
+    return n
+def protons():
+    o = []
+    for b in (UMU + "/compatibilitytools", DATA + "/Steam/compatibilitytools.d"):
+        try: o += [b + "/" + x for x in os.listdir(b) if os.path.exists(f"{b}/{x}/proton")]
+        except OSError: pass
+    return sorted(o, key=lambda p: [int(x) for x in re.findall(r"\d+", os.path.basename(p))])
+def cards():
+    try: return json.loads(subprocess.run(["nexos", "probe-vk"], capture_output=True, text=True, timeout=20).stdout or "[]")
+    except (OSError, ValueError, subprocess.TimeoutExpired): return []
+def slug(exe):
+    d, f = os.path.split(os.path.abspath(exe)); n = re.sub(r"\.exe$", "", f, flags=re.I)
+    if re.fullmatch(r"(?i)(game|launcher|start|play|main|setup|install.*|.*-shipping|x64|win64)", n): # a name that says nothing: the folder knows better
+        p = [x for x in d.split("/") if not re.fullmatch(r"(?i)(bin\d*|binaries|win64|win32|x64|x86|game|release|)", x)]; n = p[-1] if p else n
+    return re.sub(r"[^A-Za-z0-9._ -]+", "", n).strip(" .-") or "Game"
+def env(exe=""):
+    e = dict(os.environ, GAMEID="umu-default", UMU_LOG="1", PROTONPATH="GE-Proton", WINEPREFIX=GAMES + "/" + (slug(exe) if exe else "Proton test"))
+    if exe: # games often carry their number on Steam, and with it Proton knows the fixes they need
+        d = os.path.dirname(os.path.abspath(exe))
+        for p in (d, os.path.dirname(d), os.path.dirname(os.path.dirname(d))):
+            try: n = open(p + "/steam_appid.txt").read(20).strip()
+            except (OSError, UnicodeDecodeError): continue
+            if n.isdigit() and n != "480": e["GAMEID"] = "umu-" + n; break
+        if not online() and protons(): e["PROTONPATH"] = protons()[-1]; e["UMU_RUNTIME_UPDATE"] = "0"
+    e.pop("LD_PRELOAD", None); return e
+def online():
+    try: return subprocess.run(["nm-online", "-x", "-q", "-t", "1"], timeout=5).returncode == 0
+    except (OSError, subprocess.TimeoutExpired): return True
+def setup():
+    if shutil.disk_usage(HOME).free < 4e9: say(error="Proton needs 4 GB of free space."); return 1
+    e = env(); done = threading.Event(); word = ["Starting…"]; t0 = size(UMU, CACHE)
+    def tick():
+        while not done.wait(1.5): say(note=word[0], got=max(0, size(UMU, CACHE) - t0))
+    threading.Thread(target=tick, daemon=True).start()
+    p = subprocess.Popen(["umu-run", "createprefix"], env=e, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, errors="replace"); last = ""
+    for l in p.stdout:
+        l = re.sub(r"\x1b\[[0-9;]*m", "", l).strip(); l = re.sub(r"^(\[umu[^\]]*\]\s*)?(INFO|WARNING|ERROR|DEBUG|CRITICAL):\s*", "", l)
+        if re.search(r"(?i)error|failed|unable|not found|refused", l): last = l
+        if re.search(r"(?i)download", l): word[0] = "Downloading " + ("Proton" if "roton" in l else "the parts it needs") + "…"
+        elif re.search(r"(?i)extract|install|unpack", l): word[0] = "Unpacking…"
+        elif re.search(r"(?i)prefix|protonfix", l): word[0] = "Getting it ready…"
+    p.wait(); done.set(); shutil.rmtree(e["WINEPREFIX"], ignore_errors=True)
+    if last and re.search(r"(?i)network|not found|http|connect|url|resolve", last): last = ""
+    if protons(): say(ready=True, version=os.path.basename(protons()[-1])); return 0
+    say(error=(last or "Proton couldn't be downloaded. Check your internet and try again.")[:200]); return 1
+def play(exe):
+    if not os.path.isfile(exe): subprocess.run(["notify-send", "-a", "Games", "-i", "nexos-games", "That game isn't there any more", exe]); return 1
+    os.makedirs(GAMES, exist_ok=True); os.makedirs(HOME + "/.cache/nexos", exist_ok=True); first = not os.path.isdir(GAMES + "/" + slug(exe))
+    if first: subprocess.Popen(["notify-send", "-a", "Games", "-i", "nexos-games", "Starting " + slug(exe), "The first start takes a minute or two."])
+    t = time.time(); log = HOME + "/.cache/nexos/proton.log"
+    with open(log, "wb") as f: c = subprocess.run(["umu-run", exe], env=env(exe), stdin=subprocess.DEVNULL, stdout=f, stderr=f, cwd=os.path.dirname(os.path.abspath(exe))).returncode
+    if c and time.time() - t < 45: subprocess.run(["notify-send", "-a", "Games", "-i", "nexos-games", slug(exe) + " didn't start", "Some games don't run on Linux, above all those with strict cheat protection. The details are in " + log.replace(HOME, "~")])
+    return c
+def icon(exe, to):
+    """The biggest picture inside a Windows program"""
+    with open(exe, "rb") as f:
+        h = f.read(4096); pe = struct.unpack_from("<I", h, 60)[0]
+        if h[:2] != b"MZ" or h[pe:pe + 4] != b"PE\0\0": return ""
+        n, osz = struct.unpack_from("<H", h, pe + 6)[0], struct.unpack_from("<H", h, pe + 20)[0]; opt = pe + 24; dd = opt + (112 if struct.unpack_from("<H", h, opt)[0] == 0x20B else 96)
+        rva = struct.unpack_from("<I", h, dd + 16)[0]; sec = [struct.unpack_from("<IIII", h, opt + osz + 40 * i + 8) for i in range(n)]   # size, address, size in the file, place in the file
+        s = next((x for x in sec if x[1] <= rva < x[1] + max(x[0], x[2])), None)
+        if not s or s[2] > 80 << 20: return ""
+        f.seek(s[3]); r = f.read(s[2]); base = rva - s[1]
+    def leaves(at, depth=0):
+        a, b = struct.unpack_from("<HH", r, base + at + 12)
+        for i in range(min(a + b, 400)):
+            k, o = struct.unpack_from("<II", r, base + at + 16 + 8 * i)
+            if o & 0x80000000 and depth < 3:
+                for z in leaves(o & 0x7FFFFFFF, depth + 1): yield (k,) + z
+            elif not o & 0x80000000: v, l = struct.unpack_from("<II", r, base + o); yield (k, r[v - s[1]:v - s[1] + l])
+    pics = {}; groups = []
+    for z in leaves(0):
+        if z[0] == 3: pics[z[1]] = z[-1]
+        elif z[0] == 14: groups.append(z[-1])
+    if not groups: return ""
+    g = groups[0]; best = max((struct.unpack_from("<BBBBHHIH", g, 6 + 14 * i) for i in range(struct.unpack_from("<H", g, 4)[0])), key=lambda e: ((e[0] or 256), e[5])); d = pics.get(best[7])
+    if not d: return ""
+    png = d[:8] == b"\x89PNG\r\n\x1a\n"; p = to + (".png" if png else ".ico")
+    with open(p, "wb") as f: f.write(d if png else struct.pack("<HHH", 0, 1, 1) + struct.pack("<BBBBHHII", *best[:6], len(d), 22) + d)
+    return p
+def keep(exe, name):
+    exe = os.path.abspath(exe); s = re.sub(r"[^a-z0-9]+", "-", slug(exe).lower()).strip("-") or "game"; name = re.sub(r"[\r\n=]", " ", name).strip()[:80] or slug(exe); ic = ""
+    os.makedirs(DATA + "/icons", exist_ok=True); os.makedirs(DATA + "/applications", exist_ok=True)
+    try: ic = icon(exe, f"{DATA}/icons/nexos-game-{s}")
+    except (OSError, struct.error, IndexError, ValueError): pass
+    q = exe.replace("\\", "\\\\\\\\").replace('"', '\\\\"').replace("`", "\\\\`").replace("$", "\\\\$").replace("%", "%%")
+    with open(f"{DATA}/applications/nexos-game-{s}.desktop", "w") as f: f.write(f'[Desktop Entry]\nType=Application\nName={name}\nExec=nexos-proton run "{q}"\nIcon={ic or "nexos-windows"}\nCategories=Game;\nComment=A Windows game\nX-Nexos-Kind=Windows\nStartupWMClass={os.path.basename(exe).lower()}\n')
+    say(kept=True, icon=ic)
+a = sys.argv[1:] or [""]
+if a[0] == "state": c = cards(); l = protons(); say(tool=bool(shutil.which("umu-run")), ready=bool(l) and bool(shutil.which("umu-run")), version=os.path.basename(l[-1]) if l else "", size=size(UMU, CACHE), cards=c, ok=any(x["ok"] for x in c), vm=subprocess.run(["systemd-detect-virt", "-q", "--vm"]).returncode == 0)
+elif a[0] == "setup": sys.exit(setup())
+elif a[0] == "run" and len(a) == 2: sys.exit(play(a[1]))
+elif a[0] == "keep" and len(a) == 3: keep(a[1], a[2])
+elif a[0] == "slug" and len(a) == 2: print(slug(a[1]))
+elif a[0] == "remove": shutil.rmtree(UMU, ignore_errors=True); shutil.rmtree(CACHE, ignore_errors=True); say(gone=True)
+else: print(__doc__); sys.exit(2)

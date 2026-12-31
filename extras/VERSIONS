@@ -1,0 +1,5 @@
+# Programs from other projects that Nexos offers as downloads. Built from source by scripts/make-extras.sh.
+# package        version   arch   tag      commit                                     source
+nexos-uxplay     1.73.7-1  amd64  v1.73.7  df67c212a433cf6dda3676dd40c097900d24e645  https://github.com/FDH2/UxPlay
+nexos-umu        1.4.4-1   all    1.4.4    cf3d1b107147480c447ffbfb3f789dc74335074c  https://github.com/Open-Wine-Components/umu-launcher
+nexos-czkawka    10.0.0-1  amd64  10.0.0   73afe0f9bee9f5df4139476ee61faf13e869b6e3  https://github.com/qarmin/czkawka

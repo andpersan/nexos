@@ -1,0 +1,104 @@
+#!/usr/bin/python3 -I
+"""Keeps copies of the system, so that an update can be undone.
+
+  nexos-undo save [why]     a copy of the system as it is now (keeps the three newest)
+  nexos-undo list           one line of JSON
+  nexos-undo go <id>        go back to that copy the next time the computer starts
+  nexos-undo drop <id>
+  nexos-undo finish         after going back: puts the boot menu in order (nexos-undo-finish.service)
+  nexos-undo grub           what the boot menu needs to know
+
+A copy takes hardly any space: the programs in /usr are hard links, and an update replaces files instead of writing into them.
+Your files in /home, Android, Flatpak apps and passwords aren't part of it. Going back is done by
+/etc/initramfs-tools/scripts/local-bottom/nexos-undo before the system starts: it only swaps folders, so it's quick, and what
+was there before becomes a copy itself."""
+import json, os, re, shutil, stat, subprocess, sys, time
+S = os.environ.get("NEXOS_UNDO", "/.nexos-undo"); T = os.environ.get("NEXOS_UNDO_ROOT", "/").rstrip("/")   # other places are for testing
+KEEP = 3; ID = re.compile(r"\d{8}-\d{6}$")
+NOT = {"waydroid", "flatpak", "nexos", "bluetooth", "NetworkManager", "AccountsService", "lxc", "docker", "containers", "libvirt", "greetd", "upower", "alsa", "private", "misc", "cups", "colord", "logrotate", "sudo"}   # things of yours, not of the system
+def run(*a): return subprocess.run(a, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+def info(i):
+    try: return json.load(open(f"{S}/{i}/info.json"))
+    except (OSError, ValueError): return {}
+def ids(): return sorted((d for d in (os.listdir(S) if os.path.isdir(S) else []) if ID.match(d) and os.path.exists(f"{S}/{d}/info.json")), reverse=True)
+def version(root):
+    try: return re.search(r'^VERSION_ID="?([\d.]+)', open(root + "/usr/lib/os-release").read(), re.M)[1]
+    except (OSError, TypeError): return ""
+def why_not():
+    if os.path.exists("/run/live/medium"): return "You're running from the disc."
+    here = os.stat(T + "/").st_dev
+    if any(os.stat(T + p).st_dev != here for p in ("/usr", "/etc", "/var/lib", "/boot") if os.path.exists(T + p)): return "The system is spread over several partitions."
+    f = os.statvfs(T + "/"); return "" if f.f_bavail * f.f_frsize > 1.5e9 else "There's too little free space for it."
+def size(i): # what would be free without it
+    n = 0
+    for d, _, fs in os.walk(f"{S}/{i}/root"):
+        for f in fs:
+            s = os.lstat(os.path.join(d, f)); n += s.st_blocks * 512 if s.st_nlink == 1 else 0
+    return n
+def note(i, **k):
+    d = dict(info(i), **k); p = f"{S}/{i}/info.json"
+    with open(p + ".new", "w") as f: f.write(json.dumps(d))
+    os.replace(p + ".new", p)
+def drop(i):
+    if ID.match(i): shutil.rmtree(f"{S}/{i}", ignore_errors=True)
+def menu(): return run("update-grub") if os.path.exists("/boot/grub/grub.cfg") and not T else 0
+def natural(n): return [(int(x), "") if x.isdigit() else (0, x) for x in re.findall(r"\d+|\D+", n)]
+def save(why):
+    w = why_not()
+    if w: print(w); return 1
+    os.makedirs(S, mode=0o755, exist_ok=True)
+    for d in os.listdir(S):
+        if d.endswith(".part"): shutil.rmtree(f"{S}/{d}", ignore_errors=True)
+    i = time.strftime("%Y%m%d-%H%M%S"); P = f"{S}/{i}.part"; R = P + "/root"
+    for d in ("/var/lib", "/var/cache", "/boot"): os.makedirs(R + d)
+    os.chmod(R, 0o700); ok = run("cp", "-al", T + "/usr", R + "/usr") == 0
+    if not ok: shutil.rmtree(R + "/usr", ignore_errors=True); ok = run("cp", "-a", T + "/usr", R + "/usr") == 0
+    # these may be written into, so they need copies of their own
+    if os.path.isdir(R + "/usr/local"): shutil.rmtree(R + "/usr/local"); ok &= run("cp", "-a", T + "/usr/local", R + "/usr/local") == 0
+    for d, _, fs in os.walk(R + "/usr"):
+        for f in fs:
+            p = os.path.join(d, f)
+            if f.endswith((".cache", "locale-archive", "os-release")) and stat.S_ISREG(os.lstat(p).st_mode): ok &= run("cp", "-a", "--remove-destination", T + p[len(R):], p) == 0
+    if os.path.isdir(T + "/opt"): ok &= run("cp", "-al", T + "/opt", R + "/opt") == 0
+    ok &= run("cp", "-a", T + "/etc", R + "/etc") == 0
+    for d in os.listdir(T + "/var/lib"):
+        if d not in NOT: ok &= run("cp", "-a", f"{T}/var/lib/{d}", f"{R}/var/lib/{d}") == 0
+    if os.path.isdir(T + "/var/cache/debconf"): ok &= run("cp", "-a", T + "/var/cache/debconf", R + "/var/cache/debconf") == 0
+    kernels = []
+    for f in os.listdir(T + "/boot"):
+        if re.match(r"(vmlinuz|initrd\.img|System\.map|config)-", f):
+            ok &= run("cp", "-al", f"{T}/boot/{f}", f"{R}/boot/{f}") == 0 or run("cp", "-a", f"{T}/boot/{f}", f"{R}/boot/{f}") == 0   # they are replaced too, never written into
+            if f.startswith("vmlinuz-"): kernels.append(f[8:])
+    try: shutil.copy2(T + "/boot/grub/grub.cfg", P + "/grub.cfg")
+    except OSError: pass
+    if not ok or not kernels: shutil.rmtree(P, ignore_errors=True); print("The copy couldn't be made."); return 1
+    with open(P + "/info.json", "w") as f: f.write(json.dumps(dict(id=i, at=int(time.time()), version=version(T), why=why, kernel=max(kernels, key=natural), size=0)))
+    os.sync(); os.rename(P, f"{S}/{i}"); note(i, size=size(i))
+    for old in ids()[KEEP:]: drop(old)
+    menu(); return 0
+a = sys.argv[1:]; c = a[0] if a else ""
+if c == "list": print(json.dumps(dict(no=why_not(), copies=[info(i) for i in ids()]))); sys.exit()
+if c == "grub":
+    for i in ids():
+        d = info(i); t = time.localtime(d.get("at", 0)); day = time.strftime("%B ", t) + str(t.tm_mday); v = f" (Nexos {d['version']})" if d.get("version") else ""
+        if os.path.exists(f"{S}/{i}/root/boot/vmlinuz-{d.get('kernel')}"): print(f"{i}|{d['kernel']}|" + (f"Go back to before the update of {day}" if d.get("why") == "update" else f"Go forward again to the system of {day}" if d.get("why") == "undone" else f"Go back to {day}, " + time.strftime("%H:%M", t)) + v)
+    sys.exit()
+if os.getuid() != 0: sys.exit(__doc__)
+if c == "save": sys.exit(save(a[1] if len(a) > 1 else "you"))
+elif c == "sizes": [note(i, size=size(i)) for i in ids()]
+elif c in ("go", "drop") and len(a) == 2 and a[1] in ids():
+    if c == "drop": drop(a[1]); menu()
+    else:
+        with open(S + "/now", "w") as f: f.write(a[1] + "\n")
+        os.sync()
+elif c == "finish":
+    try: was = open(S + "/finish").read().split()   # which copy was taken, and what the system from before is called now
+    except OSError: sys.exit()
+    if len(was) > 1 and os.path.isdir(f"{S}/{was[1]}/root/usr"):
+        R = f"{S}/{was[1]}/root"; k = [f[8:] for f in os.listdir(R + "/boot") if f.startswith("vmlinuz-")]
+        note(was[1], id=was[1], at=int(time.time()), version=version(R), why="undone", kernel=max(k, key=natural, default=""), size=size(was[1]))
+        try:
+            with open("/var/lib/nexos/undone", "w") as f: f.write(json.dumps(dict(at=int(time.time()), version=version(T), was=version(R))))
+        except OSError: pass
+    run("/usr/libexec/nexos-adblock", "settle"); menu(); os.remove(S + "/finish")
+else: sys.exit(__doc__)

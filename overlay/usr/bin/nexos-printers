@@ -1,0 +1,170 @@
+#!/usr/bin/python3
+"""Printers, for Settings > Printers and the print window. Everything goes through CUPS (github.com/OpenPrinting/cups).
+nexos-printers list | look <name> | jobs | test <uri or address> | watch <job> [title] | print <name> <file> <json>"""
+import getpass, json, os, plistlib, re, shlex, socket, struct, subprocess, sys, time, urllib.parse
+ENV = dict(os.environ, LC_ALL="C.UTF-8")
+
+def run(*a, t=20):
+    try: return subprocess.run(a, capture_output=True, text=True, errors="replace", timeout=t, env=ENV)
+    except (subprocess.TimeoutExpired, FileNotFoundError): return subprocess.CompletedProcess(a, 124, "", "")
+
+# ---- a few words of IPP, straight to CUPS on this computer
+def ipp(op, uri, more=(), limit=()):
+    def a(tag, n, v): n, v = n.encode(), v if isinstance(v, bytes) else v.encode(); return struct.pack(">BH", tag, len(n)) + n + struct.pack(">H", len(v)) + v
+    b = struct.pack(">BBHI", 2, 0, op, 1) + b"\1" + a(0x47, "attributes-charset", "utf-8") + a(0x48, "attributes-natural-language", "en") + a(0x45, "printer-uri", uri) + a(0x42, "requesting-user-name", getpass.getuser())
+    for m in more: b += a(*m)
+    for i, l in enumerate(limit): b += a(0x44, "" if i else "requested-attributes", l)
+    b += b"\3"; s = socket.socket(socket.AF_UNIX); s.settimeout(12); s.connect("/run/cups/cups.sock")
+    s.sendall(b"POST / HTTP/1.0\r\nHost: localhost\r\nContent-Type: application/ipp\r\nContent-Length: %d\r\n\r\n" % len(b) + b); r = b""
+    while c := s.recv(65536): r += c
+    h, _, d = r.partition(b"\r\n\r\n")
+    if b"chunked" in h.lower():
+        o = b""
+        while d:
+            n, _, d = d.partition(b"\r\n"); k = int(n or b"0", 16)
+            if not k: break
+            o += d[:k]; d = d[k + 2:]
+        d = o
+    out, g, i, last = [], None, 8, None
+    while i < len(d):
+        t = d[i]; i += 1
+        if t == 3: break
+        if t < 0x10: g = {}; out.append((t, g)); continue
+        n = struct.unpack(">H", d[i:i + 2])[0]; k = d[i + 2:i + 2 + n].decode("utf-8", "replace"); i += 2 + n; n = struct.unpack(">H", d[i:i + 2])[0]; v = d[i + 2:i + 2 + n]; i += 2 + n
+        v = struct.unpack(">i", v)[0] if t in (0x21, 0x23) and n == 4 else v == b"\1" if t == 0x22 else v.decode("utf-8", "replace")
+        if k: last = k; g[k] = [v]
+        elif last: g[last].append(v)
+    return out
+
+# ---- what a printer says about itself
+WHY = [("media-jam", "Paper jam"), ("media-empty", "Out of paper"), ("media-needed", "It needs paper"), ("toner-empty", "Out of toner"), ("marker-supply-empty", "Out of ink"), ("cover-open", "A cover is open"), ("door-open", "A door is open"), ("input-tray-missing", "The paper tray is missing"),
+       ("offline", "Turned off or not connected"), ("unreachable", "Turned off or not connected"), ("timed-out", "It doesn't answer"), ("connecting-to-device", "Connecting…"), ("toner-low", "Toner is low"), ("marker-supply-low", "Ink is low"), ("media-low", "Paper is low"), ("paused", "Paused")]
+def why(l):
+    for k, t in WHY:
+        if any(k in str(x) for x in l): return t
+    return ""
+INK = {"black": "#22252C", "cyan": "#18A8E0", "magenta": "#E0379A", "yellow": "#F2C61A", "lightcyan": "#8FD8F2", "lightmagenta": "#F2A0CF", "gray": "#8A8F99", "grey": "#8A8F99", "photoblack": "#3A3D46", "blue": "#2F62E0", "red": "#E03A3A", "green": "#2FB45A"}
+def ink(a):
+    out = []
+    def add(name, level, top=100, tone=""):
+        try: level = float(level) * 100 / (float(top) or 100)
+        except ValueError: return
+        n = re.sub(r"\s+", " ", str(name).replace("-", " ")).strip(); k = re.sub(r"[^a-z]", "", n.lower().replace("ink", "").replace("toner", "").replace("cartridge", ""))
+        c = INK.get(k) or next((v for q, v in INK.items() if q in k), "") or (tone if re.fullmatch(r"#[0-9a-fA-F]{6}", tone or "") else "#8A8F99")
+        if 0 <= level <= 100: out.append({"name": n[:40].capitalize(), "level": round(level), "color": c})
+    lv, nm, co, ty = (a.get("marker-" + x) or [] for x in ("levels", "names", "colors", "types"))
+    lv = lv if isinstance(lv, list) else [lv]; nm = nm if isinstance(nm, list) else [nm]; co = co if isinstance(co, list) else [co]; ty = ty if isinstance(ty, list) else [ty]
+    for i, l in enumerate(lv):
+        if "waste" not in str(ty[i] if i < len(ty) else ""): add(nm[i] if i < len(nm) else "Ink", l, 100, (co[i] if i < len(co) else "")[:7])
+    if not out:
+        for s in a.get("printer-supply") or []:
+            if isinstance(s, bytes): s = s.decode("utf-8", "replace")
+            d = dict(x.split("=", 1) for x in str(s).split(";") if "=" in x)
+            if "waste" in d.get("type", "").lower() or "Consumed" not in d.get("class", ""): continue
+            n = d.get("colorantname", ""); add((n if n not in ("", "unknown", "none") else "") + (" toner" if "toner" in d.get("type", "").lower() else " ink"), d.get("level", "-1"), d.get("maxcapacity", "100"))
+    return out[:8]
+def ask(uri, t=8):
+    r = run("ipptool", "-T", str(t), "-X", uri, "get-printer-attributes.test", t=t + 6)
+    try: p = plistlib.loads(r.stdout.encode())
+    except Exception: return None
+    for x in p.get("Tests", []):
+        for g in x.get("ResponseAttributes", []):
+            if "printer-name" in g or "printer-state" in g or "printer-make-and-model" in g: return {k: v if isinstance(v, list) else [v] for k, v in g.items()}
+    return None
+
+SIZE = {"Letter": "Letter (8.5 × 11 in)", "Legal": "Legal (8.5 × 14 in)", "A4": "A4 (210 × 297 mm)", "A5": "A5 (148 × 210 mm)", "A3": "A3 (297 × 420 mm)", "Tabloid": "Tabloid (11 × 17 in)", "Executive": "Executive", "Env10": "Envelope no. 10", "EnvDL": "Envelope DL", "4x6": "Photo 4 × 6 in", "5x7": "Photo 5 × 7 in", "3.5x5": "Photo 3.5 × 5 in", "8x10": "Photo 8 × 10 in", "B5": "B5", "A6": "A6 (105 × 148 mm)", "3x5": "Card 3 × 5 in"}
+def words(l):
+    try: p = shlex.split(l)
+    except ValueError: p = l.split()
+    return dict(x.split("=", 1) for x in p if "=" in x)
+def listing():
+    mine = (run("lpoptions").stdout or "").strip(); d = re.search(r"system default destination: (\S+)", run("lpstat", "-d").stdout); d = d[1] if d else ""; out = []
+    try: f = open(os.path.expanduser("~/.cups/lpoptions")).read(); m = re.search(r"^Default (\S+)", f, re.M); d = m[1].split("/")[0] if m else d
+    except OSError: pass
+    for l in run("lpstat", "-l", "-e", t=15).stdout.splitlines():
+        p = l.split()
+        if len(p) < 3 or p[0] in [x["name"] for x in out]: continue
+        o = words(run("lpoptions", "-p", p[0]).stdout); uri = o.get("device-uri", p[-1])
+        out.append({"name": p[0], "info": o.get("printer-info") or p[0].replace("_", " "), "place": o.get("printer-location", ""), "model": re.sub(" - IPP Everywhere|, driverless.*|^Printer$", "", o.get("printer-make-and-model", "")), "uri": uri, "added": "permanent" in p[1:3], "usb": "usb" in uri or "localhost" in uri, "default": False})
+    # one that was added and is also seen on the network counts once
+    keep = [x for x in out if x["added"]]; keep += [x for x in out if not x["added"] and not any(k["uri"] == x["uri"] or k["info"] == x["info"] for k in keep)]
+    for x in keep: x["default"] = x["name"] == d
+    if keep and not any(x["default"] for x in keep): keep[0]["default"] = True
+    return keep
+def look(name):
+    o = words(run("lpoptions", "-p", name).stdout); uri = o.get("device-uri", ""); a = None
+    if uri.startswith(("ipp:", "ipps:", "dnssd:", "implicitclass:")): a = ask(uri)
+    q = {}
+    try:
+        for t, g in ipp(0x000B, "ipp://localhost/printers/" + urllib.parse.quote(name)):
+            if t == 4: q = g
+    except OSError: pass
+    r = {"name": name, "ok": a is not None or not uri.startswith("ipp"), "state": "", "ink": ink(a or q), "sizes": [], "size": "", "color": True, "sides": False, "quality": True}
+    s = a or q; st = (s.get("printer-state") or [3])[0]; rs = [x for x in (s.get("printer-state-reasons") or []) + (q.get("printer-state-reasons") or []) if x != "none"]
+    r["trouble"] = why(rs) if a is not None or q else "Turned off or not connected"
+    if uri.startswith("ipp") and a is None: r["trouble"] = "Turned off or not connected"
+    r["paused"] = (q.get("printer-state") or [3])[0] == 5
+    r["state"] = r["trouble"] or ("Printing…" if str(st) in ("4", "processing") else "Ready")
+    for l in run("lpoptions", "-p", name, "-l", t=25).stdout.splitlines():
+        k, _, v = l.partition(":"); k = k.split("/")[0]; v = v.split(); on = next((x[1:] for x in v if x[0] == "*"), ""); v = [x.lstrip("*") for x in v]
+        if k in ("PageSize", "media"):
+            seen = set()
+            for x in v:
+                b = x.replace(".Borderless", "").replace("na_", "").split(".")[0]
+                if b in SIZE and b not in seen: seen.add(b); r["sizes"].append([x, SIZE[b]])
+            r["size"] = on
+        elif k in ("ColorModel", "print-color-mode"): r["color"] = any(x.lower() in ("rgb", "color", "cmyk", "cmy", "srgb", "adobergb") for x in v)
+        elif k in ("Duplex", "sides"): r["sides"] = any("umble" in x or "two-sided" in x for x in v)
+    r["sizes"].sort(key=lambda x: list(SIZE).index(x[0].replace(".Borderless", "")) if x[0].replace(".Borderless", "") in SIZE else 99)
+    if a: r["speed"] = (a.get("pages-per-minute") or [0])[0]; r["web"] = next((u for u in a.get("printer-more-info") or [] if str(u).startswith("http")), "")
+    return r
+STATE = {3: "Waiting", 4: "Paused", 5: "Printing…", 6: "Stopped", 7: "Cancelled", 8: "Didn't work", 9: "Done"}
+def jobs(done=False):
+    try: l = ipp(0x000A, "ipp://localhost/", [(0x44, "which-jobs", "completed" if done else "not-completed")], ["job-id", "job-name", "job-state", "job-state-reasons", "job-printer-state-message", "job-printer-state-reasons", "job-printer-uri", "job-originating-user-name", "time-at-creation", "job-impressions-completed", "job-media-sheets-completed", "number-of-documents"])
+    except OSError: return []
+    o = []
+    for t, g in l:
+        if t == 2 and "job-id" in g: s = g.get("job-state", [3])[0]; o.append({"id": g["job-id"][0], "title": g.get("job-name", [""])[0], "printer": urllib.parse.unquote(g.get("job-printer-uri", [""])[0].rsplit("/", 1)[-1]), "user": g.get("job-originating-user-name", [""])[0], "n": s, "state": STATE.get(s, ""), "trouble": why(g.get("job-printer-state-reasons", [])) if s in (3, 5, 6) else "", "pages": g.get("job-impressions-completed", [0])[0]})
+    return o
+def test(x):
+    """Finds the way to talk to a printer whose address somebody typed"""
+    x = x.strip()
+    if re.match(r"^(ipps?|https?)://", x): l = [x.replace("http", "ipp", 1) if x.startswith("http") else x]
+    elif re.match(r"^[\w.:\[\]-]+(/[\w./-]*)?$", x): h, s, p = x.partition("/"); l = [f"ipp://{h}/{p}"] if p else [f"ipp://{h}/ipp/print", f"ipps://{h}/ipp/print", f"ipp://{h}/ipp", f"ipp://{h}/ipp/printer"]
+    else: return {"ok": False}
+    for u in l:
+        if a := ask(u, 4): return {"ok": True, "uri": u, "name": str((a.get("printer-info") or a.get("printer-make-and-model") or ["Printer"])[0]), "model": str((a.get("printer-make-and-model") or [""])[0])}
+    return {"ok": False}
+def tell(icon, head, text, tone=""): run("notify-send", "-a", "Printing", "-i", icon, *( ["-u", "critical"] if tone else []), head, text)
+def live(key, d): run("nexos", "msg", "live\n" + key + ("\n" + json.dumps(d) if d else ""))
+def watch(job, title=""):
+    n = int(re.sub(r".*-", "", job)); said = ""; t0 = time.time(); key = f"print{n}"
+    while time.time() - t0 < 3 * 3600:
+        j = next((x for x in jobs() if x["id"] == n), None)
+        if not j: break
+        live(key, {"icon": "printer", "title": "Printing " + (title or j["title"]), "sub": j["trouble"] or j["state"], "tone": "#FF9F0A" if j["trouble"] else "", "app": "nexos-settings", "keep": 30})
+        if j["trouble"] and j["trouble"] not in (said, "Connecting…") and "low" not in j["trouble"]: said = j["trouble"]; tell("nexos-print", said, f"“{title or j['title']}” waits until that's fixed.")
+        time.sleep(2 if time.time() - t0 < 120 else 6)
+    live(key, None); j = next((x for x in jobs(True) if x["id"] == n), None)
+    if j and j["n"] == 8: tell("nexos-print", "That didn't print", f"The printer didn't take “{title or j['title']}”.", "bad")
+    elif j and j["n"] == 9: tell("nexos-print", "Printed", title or j["title"])
+def send(name, file, o):
+    a = ["lp", "-d", name, "-t", str(o.get("title", "Document"))[:120], "-n", str(min(99, max(1, int(o.get("copies", 1)))))]
+    if re.fullmatch(r"[\d,\s-]+", o.get("pages") or ""): a += ["-P", o["pages"].replace(" ", "")]
+    if re.fullmatch(r"[\w.-]+", o.get("size") or ""): a += ["-o", "media=" + o["size"]]
+    a += ["-o", "sides=" + {"long": "two-sided-long-edge", "short": "two-sided-short-edge"}.get(o.get("sides"), "one-sided"), "-o", "print-scaling=fit"]
+    if o.get("gray"): a += ["-o", "print-color-mode=monochrome", "-o", "ColorModel=Gray"]
+    if int(o.get("up", 1)) in (2, 4, 6, 9): a += ["-o", f"number-up={int(o['up'])}"]
+    if int(o.get("quality", 4)) in (3, 5): a += ["-o", f"print-quality={int(o['quality'])}"]
+    r = run(*a, "--", file, t=60); m = re.search(r"request id is (\S+)", r.stdout)
+    if not m: print(json.dumps({"ok": False, "why": (r.stderr.strip().split(":", 1)[-1].strip() or "The printer didn't take it.")})); return
+    subprocess.Popen([sys.argv[0], "watch", m[1], str(o.get("title", ""))], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); print(json.dumps({"ok": True, "job": m[1]}))
+
+c = sys.argv[1:] or [""]
+if c[0] == "list": print(json.dumps(listing()))
+elif c[0] == "look": print(json.dumps(look(c[1])))
+elif c[0] == "jobs": print(json.dumps(jobs()))
+elif c[0] == "test": print(json.dumps(test(c[1])))
+elif c[0] == "watch": watch(c[1], c[2] if len(c) > 2 else "")
+elif c[0] == "print": send(c[1], c[2], json.loads(c[3]))
+else: print(__doc__); sys.exit(2)

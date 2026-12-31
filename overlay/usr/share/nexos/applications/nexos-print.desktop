@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Print
+Comment=Pictures, texts and PDFs on paper
+Exec=nexos print %F
+Icon=nexos-print
+Categories=Utility;
+Keywords=printer;paper;pdf;ink;
+StartupWMClass=org.nexos.print

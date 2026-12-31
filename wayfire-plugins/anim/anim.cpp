@@ -10,6 +10,7 @@
 #include "basic_animations.hpp"
 #include "fire/fire.hpp"
 #include "genie.hpp"
+#include "burn.hpp"
 #include "unmapped-view-node.hpp"
 #include "wayfire/plugin.hpp"
 #include "wayfire/scene-operations.hpp"
@@ -40,6 +41,7 @@ static constexpr const char *animate_custom_data_fire     = "animation-hook-fire
 static constexpr const char *animate_custom_data_zoom     = "animation-hook-zoom";
 static constexpr const char *animate_custom_data_fade     = "animation-hook-fade";
 static constexpr const char *animate_custom_data_pop      = "animation-hook-pop";
+static constexpr const char *animate_custom_data_burn     = "animation-hook-burn";
 static constexpr const char *animate_custom_data_minimize =
     "animation-hook-minimize";
 
@@ -262,6 +264,12 @@ static void cleanup_views_on_output(wf::output_t *output)
                 animate_custom_data_pop)->stop_hook(true);
         }
 
+        if (view->has_data(animate_custom_data_burn))
+        {
+            view->get_data<animation_hook_base>(
+                animate_custom_data_burn)->stop_hook(true);
+        }
+
         if (view->has_data(animate_custom_data_minimize))
         {
             view->get_data<animation_hook_base>(
@@ -275,6 +283,7 @@ class nexos_animation : public wf::plugin_interface_t, private wf::per_output_tr
     wf::option_wrapper_t<std::string> open_animation{"nexos-anim/open_animation"};
     wf::option_wrapper_t<std::string> close_animation{"nexos-anim/close_animation"};
 
+    wf::option_wrapper_t<double> effect_speed{"nexos-anim/effect_speed"};
     wf::option_wrapper_t<std::string> minimize_animation{"nexos-anim/minimize_animation"};
     wf::option_wrapper_t<wf::animation_description_t> minimize_duration{"nexos-anim/minimize_duration"};
     wf::option_wrapper_t<wf::animation_description_t> default_duration{"nexos-anim/duration"};
@@ -430,6 +439,11 @@ class nexos_animation : public wf::plugin_interface_t, private wf::per_output_tr
         {
             set_animation<pop_animation>(ev->view, ANIMATION_TYPE_MAP,
                 animation.duration, animation.animation_name);
+        } else if (auto effect = burn::find(animation.animation_name))
+        {
+            burn_animation::next  = effect;
+            burn_animation::speed = effect_speed;
+            set_animation<burn_animation>(ev->view, ANIMATION_TYPE_MAP, animation.duration, "burn");
         }
     };
 
@@ -454,6 +468,11 @@ class nexos_animation : public wf::plugin_interface_t, private wf::per_output_tr
         {
             set_animation<pop_animation>(ev->view, ANIMATION_TYPE_UNMAP,
                 animation.duration, animation.animation_name);
+        } else if (auto effect = burn::find(animation.animation_name))
+        {
+            burn_animation::next  = effect;
+            burn_animation::speed = effect_speed;
+            set_animation<burn_animation>(ev->view, ANIMATION_TYPE_UNMAP, animation.duration, "burn");
         }
     };
 

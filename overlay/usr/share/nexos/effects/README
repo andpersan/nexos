@@ -1,0 +1,4 @@
+These window effects are from Burn My Windows by Simon Schneegans, Justin Garza and others
+(https://github.com/Schneegans/Burn-My-Windows), under the GNU General Public License 3 or later.
+The names of the authors are in each file. common.glsl was changed for Nexos, the comments at the top of the files were shortened.
+The pictures (claws, dust, matrixFont, shards) are by Simon Schneegans too, under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).

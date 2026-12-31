@@ -1,0 +1,76 @@
+#!/usr/bin/python3 -I
+"""Blocks ads and trackers for the whole computer, with the lists of github.com/StevenBlack/hosts (MIT).
+
+  nexos-adblock on [adult] [gambling] [social]    gets the lists and switches it on
+  nexos-adblock off | update
+  nexos-adblock allow <site> | deny <site>        a site that should work anyway, or no longer
+  nexos-adblock state                             one line of JSON; everything else needs root
+
+NetworkManager runs a small name server of its own for this (dnsmasq). Names on the list simply don't exist for this computer."""
+import json, os, re, subprocess, sys, tempfile, time, urllib.request
+LIB = "/var/lib/nexos/adblock/"; CONF = "/etc/NetworkManager/conf.d/90-nexos-adblock.conf"; RULES = "/etc/NetworkManager/dnsmasq.d/nexos-adblock.conf"
+URL = os.environ.get("NEXOS_ADBLOCK_URL", "https://raw.githubusercontent.com/StevenBlack/hosts/master/"); KINDS = {"ads": "hosts", "adult": "alternates/porn-only/hosts", "gambling": "alternates/gambling-only/hosts", "social": "alternates/social-only/hosts"}
+NAME = re.compile(r"(?=.{4,253}$)(?!-)[a-z0-9_-]{1,63}(\.[a-z0-9_-]{1,63})+$")
+def load():
+    try: d = json.load(open(LIB + "state.json"))
+    except (OSError, ValueError): d = {}
+    return dict(dict(on=False, kinds=["ads"], allow=[], n=0, at=0), **{k: v for k, v in d.items() if k in ("on", "kinds", "allow", "n", "at")})
+def put(p, t):
+    os.makedirs(os.path.dirname(p), exist_ok=True); f = tempfile.NamedTemporaryFile("w", dir=os.path.dirname(p), delete=False); f.write(t); f.close(); os.chmod(f.name, 0o644); os.replace(f.name, p)
+def save(s): put(LIB + "state.json", json.dumps(s))
+def fetch(s):
+    for k in s["kinds"]:
+        with urllib.request.urlopen(urllib.request.Request(URL + KINDS[k], headers={"User-Agent": "Nexos"}), timeout=40) as r: t = r.read(40_000_000).decode("utf-8", "replace")
+        names = sorted({p[1].lower() for p in (l.split("#")[0].split() for l in t.splitlines()) if len(p) > 1 and p[0] == "0.0.0.0" and NAME.match(p[1].lower())})
+        if len(names) < (1000 if k == "ads" else 50): raise ValueError("the list looks broken")
+        put(LIB + k, "\n".join(names) + "\n")
+    s["at"] = int(time.time())
+def rules(s):
+    names = set()
+    for k in s["kinds"]:
+        try: names |= set(open(LIB + k).read().split())
+        except OSError: pass
+    ok = set(s["allow"]) | {"t.co"}   # every link on X goes through t.co
+    up = lambda n: (n.split(".", i)[-1] for i in range(n.count(".") + 1))
+    names = {n for n in names if not any(p in ok for p in up(n))}
+    short = sorted(n for n in names if not any(p != n and p in names for p in up(n)))   # blocking ads.com also blocks x.ads.com
+    s["n"] = len(names)
+    put(RULES, "# Made by Nexos (Settings > Network > Block ads). The names come from github.com/StevenBlack/hosts\ncache-size=2000\n# Firefox then asks this computer for names, too\nlocal=/use-application-dns.net/\n" + "".join(f"server=/{a}/#\n" for a in sorted(s["allow"])) + "".join(f"local=/{n}/\n" for n in short))
+def sh(*a): return subprocess.run(a, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+def works(): return subprocess.run(["getent", "ahosts", "deb.debian.org"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20).returncode == 0
+def tell(): sh("nmcli", "general", "reload", "conf"); sh("nmcli", "general", "reload", "dns-full")
+def off(s):
+    for f in (CONF, RULES):
+        if os.path.exists(f): os.remove(f)
+    s["on"] = False; save(s); sh("systemctl", "disable", "--now", "nexos-adblock.timer"); tell()
+def apply(s, first=False):
+    try: before = works() if first else False
+    except subprocess.TimeoutExpired: before = False
+    rules(s); put(CONF, "[main]\ndns=dnsmasq\n"); s["on"] = True; save(s); tell()
+    if before:   # a computer without working names is worse than one with ads
+        for _ in range(8):
+            time.sleep(1)
+            try:
+                if works(): break
+            except subprocess.TimeoutExpired: pass
+        else: off(s); print("The internet stopped working with it, so it's off again."); sys.exit(1)
+    if first: sh("systemctl", "enable", "--now", "nexos-adblock.timer")
+a = sys.argv[1:]; s = load(); c = a[0] if a else ""
+if c == "state": print(json.dumps(s)); sys.exit()
+if os.getuid() != 0: sys.exit(__doc__)
+if c in ("on", "update"):
+    if c == "update" and not s["on"]: sys.exit()
+    if c == "on": s["kinds"] = ["ads"] + [k for k in KINDS if k in a[1:] and k != "ads"]
+    try: fetch(s)
+    except Exception as e:
+        if c == "update" or not all(os.path.exists(LIB + k) for k in s["kinds"]): print("The list couldn't be downloaded. Check your internet and try again."); print(e, file=sys.stderr); sys.exit(1)
+    apply(s, c == "on")
+elif c == "off": off(s)
+elif c == "settle":   # after going back to an earlier system
+    if s["on"]: rules(s); put(CONF, "[main]\ndns=dnsmasq\n"); save(s); tell()
+    elif os.path.exists(CONF): off(s)
+elif c in ("allow", "deny") and len(a) == 2:
+    n = re.sub(r"^[a-z]+://|/.*$|^www\.", "", a[1].strip().lower()); n = re.sub(r"^www\.", "", n)
+    if not NAME.match(n): print("That doesn't look like a site. Try something like example.com."); sys.exit(1)
+    s["allow"] = sorted(set(s["allow"]) - {n} | ({n} if c == "allow" else set())); apply(s) if s["on"] else save(s)
+else: sys.exit(__doc__)

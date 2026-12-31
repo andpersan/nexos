@@ -1,0 +1,108 @@
+#!/usr/bin/python3 -I
+"""What takes up space, and how to get it back. Doubles and look-alikes are found by Czkawka (github.com/qarmin/czkawka).
+  nexos-storage state | big | doubles | alike          one line of JSON
+  nexos-storage clean <trash|caches|flatpak|browser>    one line of JSON with what was won
+Files are only ever moved to the Trash, by the window, and never without being picked."""
+import heapq, json, os, re, shutil, subprocess, sys, tempfile, time
+HOME = os.path.expanduser("~"); H = lambda *p: os.path.join(HOME, *p)
+def say(o): print(json.dumps(o, ensure_ascii=False), flush=True)
+def run(*c, t=900):
+    try: return subprocess.run(c, capture_output=True, text=True, errors="replace", timeout=t, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired): return subprocess.CompletedProcess(c, 1, "", "")
+def size(*l, seen=None):
+    n = 0; seen = set() if seen is None else seen
+    for p in l:
+        st = [p]
+        while st:
+            d = st.pop()
+            try:
+                with os.scandir(d) as it:
+                    for e in it:
+                        try:
+                            if e.is_dir(follow_symlinks=False): st.append(e.path); continue
+                            s = e.stat(follow_symlinks=False)
+                            if s.st_nlink > 1:
+                                if (s.st_dev, s.st_ino) in seen: continue
+                                seen.add((s.st_dev, s.st_ino))
+                            n += s.st_blocks * 512
+                        except OSError: pass
+            except OSError: pass
+    return n
+def folder(k, d):
+    p = run("xdg-user-dir", k).stdout.strip(); return p if p and p != HOME else H(d)
+FOLDERS = dict(documents=folder("DOCUMENTS", "Documents"), downloads=folder("DOWNLOAD", "Downloads"), pictures=folder("PICTURES", "Pictures"), videos=folder("VIDEOS", "Videos"), music=folder("MUSIC", "Music"))
+CACHES = [H(".cache", x) for x in (os.listdir(H(".cache")) if os.path.isdir(H(".cache")) else []) if x not in ("mozilla", "umu", "nexos-gst.bin")]   # what programs can make again
+def flat_caches(): b = H(".var/app"); return [os.path.join(b, a, "cache") for a in (os.listdir(b) if os.path.isdir(b) else []) if a != "com.valvesoftware.Steam"]
+def busy(a): return run("pgrep", "-u", str(os.getuid()), "-f", a).returncode == 0
+def state():
+    d = shutil.disk_usage(HOME); seen = set(); g = {k: size(p, seen=seen) for k, p in FOLDERS.items()}
+    g["games"] = size(H("Games"), H(".wine"), H(".local/share/umu"), H(".local/share/Steam"), H(".var/app/com.valvesoftware.Steam"), H(".local/share/lutris"), H(".var/app/com.heroicgameslauncher.hgl"), seen=seen)
+    tr = size(H(".local/share/Trash"), seen=seen); ca = size(*CACHES, *flat_caches(), seen=seen); ff = size(H(".cache/mozilla"), seen=seen); al = size(HOME, seen=seen)
+    fl = size(H(".local/share/flatpak")) ; g["apps"] = fl; g["other"] = max(0, al - fl)
+    undo = 0
+    try: undo = sum(c.get("size") or 0 for c in json.loads(run("/usr/libexec/nexos-undo", "list", t=60).stdout or "{}").get("copies", []))
+    except ValueError: pass
+    pk = size("/var/cache/apt/archives") + size("/var/log/journal")
+    used = d.total - d.free; g["system"] = max(0, used - sum(g.values()) - tr - ca - ff - undo)
+    try: old = [e for e in os.scandir(FOLDERS["downloads"]) if time.time() - max(e.stat().st_mtime, e.stat().st_ctime) > 90 * 86400]
+    except OSError: old = []
+    say(dict(total=d.total, free=d.free, avail=shutil.disk_usage(HOME).free, groups=g, trash=tr, caches=ca, browser=ff, packages=pk, undo=undo, unused=len([l for l in run("flatpak", "list", "--user", "--runtime", "--columns=application").stdout.splitlines() if l]) and unused(), old=dict(n=len(old), size=sum(size(e.path) if e.is_dir(follow_symlinks=False) else e.stat(follow_symlinks=False).st_size for e in old), paths=[e.path for e in old][:400]), tool=bool(shutil.which("czkawka_cli"))))
+def unused(): # parts of apps that are gone. "flatpak uninstall --unused" would ask; answering no only shows them
+    r = subprocess.run(["flatpak", "uninstall", "--user", "--unused"], input="n\n", capture_output=True, text=True, env=dict(os.environ, LC_ALL="C.UTF-8")) if shutil.which("flatpak") else None
+    return len(re.findall(r"^\s*\d+\.\s", r.stdout, re.M)) if r else 0
+SKIP = {"node_modules", "__pycache__", ".git"}
+def info(p, s=None):
+    s = s or os.stat(p, follow_symlinks=False); return dict(path=p, size=s.st_size, t=int(s.st_mtime))
+def big():
+    h = []; n = 0
+    for d, ds, fs in os.walk(HOME):
+        ds[:] = [x for x in ds if not x.startswith(".") and x not in SKIP and not os.path.ismount(os.path.join(d, x))]
+        for f in fs:
+            p = os.path.join(d, f)
+            try: s = os.stat(p, follow_symlinks=False)
+            except OSError: continue
+            if s.st_size >= 20_000_000 and not f.startswith("."): n += 1; heapq.heappush(h, (s.st_size, p, s)); len(h) > 200 and heapq.heappop(h)
+    say(dict(files=[info(p, s) for z, p, s in sorted(h, key=lambda x: -x[0])], n=n))
+def czkawka(*a):
+    with tempfile.TemporaryDirectory(prefix="nexos-storage-") as t:
+        f = t + "/out.json"; r = run("czkawka_cli", *a, "-N", "-M", "-W", "-C", f, t=3600)
+        try: return json.load(open(f, encoding="utf-8"))
+        except (OSError, ValueError): return [] if r.returncode == 0 else None
+AWAY = ["*/.*", "*/node_modules/*", H("Games") + "/*", H("Applications") + "/*"]
+def groups(l):
+    out = []
+    for g in l:
+        x = [info(f["path"]) | ({"w": f["width"], "h": f["height"]} if "width" in f else {}) for f in g if os.path.isfile(f["path"]) and not os.path.islink(f["path"])]
+        if len(x) > 1: out.append(x)
+    return out
+def nice(p): b = os.path.basename(p); return (bool(re.search(r"(?i)(\(\d+\)|\bcopy\b|[-_ ]kopie|~)", b)), p.startswith(FOLDERS["downloads"] + "/"), len(p))
+def doubles():
+    r = czkawka("dup", "-d", HOME, "-m", "4096", *[x for a in AWAY for x in ("-E", a)])
+    if r is None: say(dict(error=True)); return
+    g = groups([y for v in (r.values() if isinstance(r, dict) else []) for y in v])
+    for x in g: x.sort(key=lambda f: (nice(f["path"]), f["t"]))          # the one to keep comes first: not called copy, not in Downloads, the oldest
+    g.sort(key=lambda x: -x[0]["size"] * (len(x) - 1)); say(dict(groups=g[:400], won=sum(x[0]["size"] * (len(x) - 1) for x in g)))
+def alike():
+    r = czkawka("image", *[x for d in dict.fromkeys((FOLDERS["pictures"], FOLDERS["downloads"], H("Desktop"))) if os.path.isdir(d) for x in ("-d", d)], "-s", "Medium", "-z", "Lanczos3", *[x for a in AWAY for x in ("-E", a)])
+    if r is None: say(dict(error=True)); return
+    g = groups(r if isinstance(r, list) else [y for v in r.values() for y in v])
+    for x in g: x.sort(key=lambda f: (-f.get("w", 0) * f.get("h", 0), -f["size"]))     # the sharpest first
+    g.sort(key=lambda x: -sum(f["size"] for f in x[1:])); say(dict(groups=g[:300], won=sum(f["size"] for x in g for f in x[1:])))
+def clean(w):
+    a = shutil.disk_usage(HOME).free; note = ""
+    if w == "trash": run("gio", "trash", "--empty")
+    elif w == "caches":
+        for p in CACHES + [os.path.join(d, x) for d in flat_caches() if os.path.isdir(d) for x in os.listdir(d)]:
+            shutil.rmtree(p, ignore_errors=True) if os.path.isdir(p) and not os.path.islink(p) else os.path.exists(p) and os.unlink(p)
+    elif w == "browser":
+        if busy("firefox"): note = "Close Firefox first."
+        else: shutil.rmtree(H(".cache/mozilla"), ignore_errors=True)
+    elif w == "flatpak": run("flatpak", "uninstall", "--user", "--unused", "-y", "--noninteractive")
+    os.sync(); say(dict(won=max(0, shutil.disk_usage(HOME).free - a), note=note))
+a = sys.argv[1:] or [""]
+if a[0] == "state": state()
+elif a[0] == "big": big()
+elif a[0] == "doubles": doubles()
+elif a[0] == "alike": alike()
+elif a[0] == "clean" and len(a) == 2: clean(a[1])
+else: print(__doc__); sys.exit(2)

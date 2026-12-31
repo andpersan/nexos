@@ -7,9 +7,11 @@ nexos apply; xdg-user-dirs-update 2>/dev/null
 for a in /usr/lib/x86_64-linux-gnu/polkit-mate/polkit-mate-authentication-agent-1 /usr/libexec/polkit-mate-authentication-agent-1; do [ -x $a ] && { $a & break; }; done
 nexos-idle
 [ -d /run/live/medium ] || nexos-updates watch &
+U=/var/lib/nexos/undone; [ -f $U ] && [ ! "$HOME/.cache/nexos-undone" -nt $U ] && { mkdir -p "$HOME/.cache"; touch "$HOME/.cache/nexos-undone"; (sleep 9; notify-send -a Updates -i nexos "You're back on Nexos $(jq -r .version $U)" "To go forward again, open Settings › Updates.") & }
 (sleep 40; nexos-lock prepare) &
 (sleep 6; nexos autostart) &   # apps chosen in Task Manager > Startup apps
 mkdir -p "$HOME/Desktop"
+U="$HOME/.config/Thunar/uca.xml"; [ -e "$U" ] && ! grep -q 1500000000000005-5 "$U" && grep -q 1500000000000003-3 "$U" && { grep -hE "150000000000000[45]-" /usr/share/nexos/thunar-uca.xml > "$XDG_RUNTIME_DIR/uca" && sed -i "/1500000000000003-3/r $XDG_RUNTIME_DIR/uca" "$U"; rm -f "$XDG_RUNTIME_DIR/uca"; }   # the newer ones, for people who had Nexos before 1.7
 [ -e "$HOME/.config/Thunar/uca.xml" ] || { mkdir -p "$HOME/.config/Thunar"; cp /usr/share/nexos/thunar-uca.xml "$HOME/.config/Thunar/uca.xml"; }   # right-click actions in Files
 # The desktop counts as up once the shell has stayed alive for a moment
 (sleep 5; pgrep -u "$(id -u)" -f "^nexos shell" >/dev/null && : > "$XDG_RUNTIME_DIR/nexos-up" && rm -f /tmp/nexos-desktop-error) &

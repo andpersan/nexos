@@ -1,5 +1,14 @@
 #!/bin/sh
-# nexos-screenshot full|area|window
+# nexos-screenshot full|area|window|text
+if [ "$1" = text ]; then   # copies the text in a part of the screen. "text window" shows it instead
+  G=$(slurp -b 0A102066 -c 38A8FFFF -s 00000000 -w 2) || exit 0; sleep 0.15; F="$XDG_RUNTIME_DIR/nexos-textin.png"; grim -g "$G" "$F" || exit 1
+  [ "$2" = window ] && { nexos textin "$F" & exit 0; }
+  L=$(jq -r '.readLang // "eng"' "$HOME/.config/nexos/settings.json" 2>/dev/null | tr - _); [ -e "/usr/share/tesseract-ocr/5/tessdata/$L.traineddata" ] || L=eng
+  T=$(nexos read-out "$F" "$L"); R=$?
+  case $R in 0) printf '%s' "$T" | wl-copy; A=$(notify-send -a "Copy Text" -i nexos-text-from --action=default=Show --action=show=Show "Text copied" "$(printf '%s' "$T" | jq -Rrs '.[0:160] | gsub("\\s+"; " ") | @html')");;
+    3) exec nexos textin "$F";; *) A=$(notify-send -a "Copy Text" -i nexos-text-from --action=default=Show --action=show="Look closer" "No text found" "Nexos couldn't read any text there.");; esac
+  [ -n "$A" ] && exec nexos textin "$F"; exit 0
+fi
 D="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")/Screenshots"; mkdir -p "$D"; F="$D/Screenshot $(date '+%Y-%m-%d at %H.%M.%S').png"
 S="-b 0A102066 -c 38A8FFFF -s 00000000 -w 2"
 case "$1" in

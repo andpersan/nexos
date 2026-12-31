@@ -1,0 +1,40 @@
+#!/bin/sh
+# Goes back to a copy that nexos-undo made. Runs before the system starts, so nothing is in use.
+# It only renames folders. If the power goes out in the middle, the next start carries on where it stopped.
+case "$1" in prereqs) exit 0;; esac
+R=${rootmnt:-/root}; S=${R:?}/.nexos-undo; B=${NEXOS_BUSYBOX:-/usr/lib/nexos/busybox}
+[ -d "$S" ] && [ -x "$B" ] || exit 0
+ID=; if [ -s "$S/last" ]; then ID=$($B head -n1 "$S/last"); ID=${ID%% *}; elif [ -s "$S/swap" ]; then ID=$($B head -n1 "$S/swap"); elif [ -s "$S/now" ]; then ID=$($B head -n1 "$S/now"); else for x in $($B cat /proc/cmdline); do case "$x" in nexos.undo=*) ID=${x#nexos.undo=};; esac; done; fi
+[ -n "$ID" ] || exit 0
+case "$ID" in *[!0-9-]*) exit 0;; esac
+rw() { $B mount -o remount,rw "$R" 2>/dev/null || $B touch "$S/.w" 2>/dev/null; }
+if [ ! -s "$S/swap" ] && [ ! -s "$S/last" ] && { [ ! -d "$S/$ID/root/usr" ] || [ ! -d "$S/$ID/root/etc" ]; }; then [ -e "$S/now" ] && rw && $B rm -f "${S:?}/now"; exit 0; fi
+rw || exit 0
+[ -x /usr/bin/plymouth ] && plymouth display-message --text="Going back to the saved system. This takes a moment." 2>/dev/null
+F=$S/$ID/root; N=$ID.undone; O=$S/$N/root
+[ -s "$S/swap" ] || { echo "$ID" > "$S/swap"; $B sync; }
+$B rm -f "${S:?}/now"; [ -s "$S/last" ] || $B mkdir -p "$O/var/lib" "$O/var/cache" "$O/boot"
+swap() { # one folder or file: what's there now is put aside, then the saved one takes its place
+  [ -e "$F/$1" ] || [ -L "$F/$1" ] || return 0
+  if [ -e "$R/$1" ] || [ -L "$R/$1" ]; then $B mv "$R/$1" "$O/$1" || return 1; fi
+  $B mv "$F/$1" "$R/$1"; }
+if [ ! -s "$S/last" ]; then
+for f in "$F"/boot/*; do [ -e "$f" ] && { echo "${f##*/}" >> "$S/$N/kernels"; swap "boot/${f##*/}"; }; done
+[ -s "$S/$ID/grub.cfg" ] && { [ -e "$S/$N/grub.cfg" ] || $B cp -a "$R/boot/grub/grub.cfg" "$S/$N/grub.cfg"; $B cp "$S/$ID/grub.cfg" "$R/boot/grub/grub.cfg.new" && $B mv "$R/boot/grub/grub.cfg.new" "$R/boot/grub/grub.cfg"; }
+for d in "$F"/var/lib/*; do [ -e "$d" ] && swap "var/lib/${d##*/}"; done
+swap var/cache/debconf; swap opt; swap usr; swap etc
+# accounts, passwords, networks and printers stay as they are now
+for e in passwd shadow group gshadow subuid subgid fstab crypttab hostname hosts machine-id adjtime localtime timezone locale.conf default/keyboard default/locale NetworkManager/system-connections cups/printers.conf cups/ppd ssh; do
+  [ -e "$O/etc/$e" ] || [ -L "$O/etc/$e" ] || continue
+  $B rm -rf "${R:?}/etc/${e:?}"; $B mkdir -p "$R/etc/$($B dirname "$e")"; $B cp -a "$O/etc/$e" "$R/etc/$e"; done
+# kernels that belong to the system from before go with it
+for f in "$R"/boot/vmlinuz-* "$R"/boot/initrd.img-* "$R"/boot/System.map-* "$R"/boot/config-*; do [ -e "$f" ] || continue; $B grep -qxF "${f##*/}" "$S/$N/kernels" || $B mv "$f" "$O/boot/"; done
+K=$($B date +%Y%m%d-%H%M%S); while [ -e "$S/$K" ]; do $B sleep 1; K=$($B date +%Y%m%d-%H%M%S); done
+$B sync; echo "$ID $K" > "$S/last.new"; $B sync; $B mv "$S/last.new" "$S/last"
+fi
+# everything is in its place; what's left is tidying up
+K=$($B head -n1 "$S/last"); K=${K#* }
+[ -d "$S/$N" ] && $B mv "$S/$N" "$S/${K:?}"
+$B rm -f "${S:?}/${K:?}/kernels"; $B rm -rf "${S:?}/${ID:?}"; $B sync; $B rm -f "${S:?}/swap" "${S:?}/.w"; $B mv "$S/last" "$S/finish"; $B sync
+[ -n "$NEXOS_UNDO_TEST" ] && exit 0
+$B mount -o remount,ro "$R" 2>/dev/null; $B sync; $B reboot -f

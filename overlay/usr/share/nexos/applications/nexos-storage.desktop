@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Storage
+Comment=See what takes up space and get it back
+Exec=nexos storage
+Icon=nexos-storage
+Categories=System;Utility;
+Keywords=disk;space;clean;cleaner;full;duplicates;doubles;big files;cache;free;trash;
+StartupWMClass=org.nexos.storage

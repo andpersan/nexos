@@ -51,7 +51,7 @@ static QVariantMap parse(const QString &path, const QString &id)
     auto tr = [&](const QString &k) { for (const auto &x : {k + "[" + loc + "]", k + "[" + lang + "]"}) if (kv.contains(x)) return kv.value(x); return kv.value(k); };
     QStringList only = kv.value("OnlyShowIn").split(';', Qt::SkipEmptyParts);
     bool hide = kv.value("NoDisplay") == "true" || (!only.isEmpty() && !only.contains("Nexos") && !only.contains("GNOME")) || kv.value("NotShowIn").contains("Nexos");
-    QString kind = id.startsWith("waydroid.") ? "Android" : (kv.value("Exec").contains("wine") ? "Windows" : "App");
+    QString kind = id.startsWith("waydroid.") ? "Android" : (kv.value("Exec").contains("wine") || kv.value("Exec").startsWith("nexos-proton") ? "Windows" : "App");
     return {{"id", id}, {"name", tr("Name")}, {"comment", tr("Comment")}, {"generic", tr("GenericName")}, {"icon", kv.value("Icon")}, {"exec", kv.value("Exec")}, {"dir", kv.value("Path")}, {"terminal", kv.value("Terminal") == "true"},
             {"keywords", tr("Keywords")}, {"categories", kv.value("Categories")}, {"mime", kv.value("MimeType")}, {"wmclass", kv.value("StartupWMClass")}, {"hidden", hide}, {"kind", kind}, {"path", path}};
 }

@@ -1,0 +1,18 @@
+#!/bin/sh
+# PC VR on a headset, with WiVRn (github.com/WiVRn/WiVRn).   nexos-vr state | setup | start
+W=io.github.wivrn.wivrn; S=com.valvesoftware.Steam
+has() { flatpak info "$1" >/dev/null 2>&1 && echo true || echo false; }
+case "$1" in
+  state)
+    C=$(nexos probe-vk 2>/dev/null); L=none; ip -o route show default 2>/dev/null | grep -q . && { L=wifi; for d in $(ip -o route show default | sed 's/.* dev \([^ ]*\).*/\1/'); do [ -e "/sys/class/net/$d/wireless" ] || L=cable; done; }
+    printf '{"cards":%s,"vm":%s,"wivrn":%s,"steam":%s,"link":"%s"}\n' "${C:-[]}" "$(systemd-detect-virt -q --vm && echo true || echo false)" "$(has $W)" "$(has $S)" "$L";;
+  setup)
+    flatpak remote-add --user --if-not-exists flathub /etc/flatpak/remotes.d/flathub.flatpakrepo
+    flatpak install --user -y --noninteractive flathub $W || exit 1; "$0" link;;
+  link) # lets Steam's games find the headset, so that nothing has to be typed into Steam
+    flatpak override --user --env=PRESSURE_VESSEL_IMPORT_OPENXR_1_RUNTIMES=1 $W
+    flatpak override --user --env=PRESSURE_VESSEL_IMPORT_OPENXR_1_RUNTIMES=1 --filesystem=xdg-run/wivrn:ro --filesystem=xdg-data/flatpak/app/$W:ro --filesystem=/var/lib/flatpak/app/$W:ro --filesystem=xdg-config/openxr:ro --filesystem=xdg-config/openvr:ro $S;;
+  remove) flatpak uninstall --user -y --noninteractive $W; flatpak override --user --unset-env=PRESSURE_VESSEL_IMPORT_OPENXR_1_RUNTIMES --nofilesystem=xdg-run/wivrn $S;;
+  start) exec flatpak run $W;;
+  *) sed -n 2p "$0"; exit 2;;
+esac

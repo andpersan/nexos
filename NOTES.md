@@ -1,13 +1,10 @@
-- The Store is open to everyone: send in your own apps, games and looks under Store > Send yours in. Each one is checked, and a person says yes before it shows up. They run in a box of their own, away from your files.
-- App Maker: build your own games and small apps. Put pictures on a stage, say what happens with simple rules, press Play. Ten starts are included, from a jump game to a to-do list.
-- Stars and reviews in the Store.
-- Games: everything you can play in one place, from Steam, Epic and GOG to Roblox and what you made yourself. Works with a controller.
-- Game Mode: full speed and no notifications while you play, and a counter for frames per second if you like. Super + G switches it.
-- A live pill in the menu bar shows music, timers, calls, downloads and recordings. Point at it and it opens.
-- More people: add accounts, let a guest in for a moment, and set a time limit and a bedtime for children under Settings > Screen Time. It also shows you how long you used each app.
-- Every letter and sign in the world: Nexos can now show all of Unicode 18, from Korean and Hindi to hieroglyphs. The few that no free font has drawn yet show a small box with their number.
-- Characters: a new app to find any of them by name, meaning or number and copy it. Super + . types them right where you are, next to the emoji.
-- Settings > Keyboard has every keyboard layout now, and a key for accents, so ' and e make é.
-- Fixed: some Nexos apps closed by themselves when they had to show Hindi, Bengali, Tamil, Khmer and a few other languages.
-- Screen corners can do much more now, and open any app.
-- Nesu knows all of it: "turn on game mode", "make a game", "how long have I been on the computer today".
+- Printing: Nexos finds printers on your network or on a cable by itself. Right-click a file and pick Print, or press Ctrl + P. Settings > Printers shows the ink and what's waiting.
+- Copy Text: press Super + Shift + 6, draw a box, and the text in it is copied, even out of pictures and videos.
+- Undo an update: from now on Nexos keeps a copy of the system before each update. Go back in Settings > Updates, or in the menu when the computer starts.
+- Phone Screen shows iPhones and iPads now, too, over Wi-Fi with sound.
+- Block ads and trackers in every app at once, in Settings > Network.
+- 20 new ways for windows to open and close, from flames to a black hole. Watch them all in Settings > Animations.
+- Storage: a new app that shows what takes up space, and finds big files, doubles and pictures that look alike.
+- Windows games without Steam: double-click the game's .exe file and press "It's a game". This needs a real computer with a graphics card, not VirtualBox.
+- VR Headset: play PC VR games on a Meta Quest, Pico or Galaxy XR over Wi-Fi. It needs a strong graphics card, and Nexos checks that for you.
+- Nesu knows all of it: "print something", "block ads", "free up space", "show my iphone".

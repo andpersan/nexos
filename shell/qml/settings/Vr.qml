@@ -1,0 +1,30 @@
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls.Basic
+import "../common"
+// PC VR games on a headset, over Wi-Fi
+ColumnLayout { id: v; spacing: 14
+    property var st: null; property bool work: false; property string note: ""; property bool sure: false
+    readonly property var card_: { const l = st ? st.cards : []; return l.find(c => c.ok && c.kind === "discrete") || l.find(c => c.ok) || null }
+    readonly property bool can: !!card_ && !(st && st.vm)
+    function look() { Sys.run(["nexos-vr", "state"], (c, o) => { try { v.st = JSON.parse(o) } catch (e) {} }) }
+    function get() { work = true; note = "Starting…"; Sys.stream(["nexos-vr", "setup"], t => { const l = t.replace(/\r/g, "\n").trim().split("\n").pop(); if (l) v.note = l.trim().slice(0, 90) }, c => { v.work = false; v.note = c ? "The download didn't finish. Check your internet and try again." : ""; v.look() }) }
+    function steam() { work = true; note = "Starting…"; Sys.stream(["sh", "-c", "flatpak install --user -y --noninteractive flathub com.valvesoftware.Steam && nexos-vr link"], t => { const l = t.replace(/\r/g, "\n").trim().split("\n").pop(); if (l) v.note = l.trim().slice(0, 90) }, c => { v.work = false; v.note = c ? "The download didn't finish. Check your internet and try again." : ""; v.look() }) }
+    Component.onCompleted: look()
+    component Num: Rectangle { property string n; property bool ok: false; width: 26; height: 26; radius: 13; color: ok ? "#22B573" : Theme.a(Theme.accent, .16); Txt { visible: !parent.ok; anchors.centerIn: parent; text: parent.n; color: Theme.accent; font.weight: Font.Bold } Sym { visible: parent.ok; anchors.centerIn: parent; name: "check"; s: 14; color: "#FFFFFF" } }
+    component Step: Item { id: sp; property string n; property bool ok: false; property string t; property string s; property bool last: false; default property alias k: r.data; Layout.fillWidth: true; Layout.preferredHeight: Math.max(58, tx.height + 24); opacity: enabled ? 1 : .5
+        Num { x: 14; y: 16; n: sp.n; ok: sp.ok } Column { id: tx; x: 54; y: 11; width: parent.width - 54 - r.width - 28; spacing: 3; Txt { width: parent.width; text: sp.t; wrapMode: Text.WordWrap; elide: Text.ElideNone } Txt { visible: !!sp.s; width: parent.width; text: sp.s; color: Theme.sub; font.pixelSize: 12; wrapMode: Text.WordWrap; elide: Text.ElideNone; lineHeight: 1.15 } }
+        Row { id: r; anchors.right: parent.right; anchors.rightMargin: 14; y: 14; spacing: 8 } Rectangle { visible: !sp.last; anchors.bottom: parent.bottom; x: 54; width: parent.width - 54; height: 1; color: Theme.line } }
+    RowLayout { Layout.fillWidth: true; spacing: 16; Rectangle { width: 72; height: 72; radius: 18; gradient: Gradient { GradientStop { position: 0; color: "#7A5CF5" } GradientStop { position: 1; color: "#3B2BB0" } } Sym { anchors.centerIn: parent; name: "vr"; s: 42; color: "#FFFFFF" } }
+        ColumnLayout { spacing: 4; Txt { text: "PC VR on your headset"; font.pixelSize: 18; font.weight: Font.Bold } Txt { Layout.fillWidth: true; wrapMode: Text.WordWrap; elide: Text.ElideNone; color: Theme.sub; text: "This computer runs the game, and WiVRn sends it to your headset over Wi-Fi. For Meta Quest, Pico and Samsung Galaxy XR." } } }
+    Card { visible: !!v.st
+        Row_ { icon: "cpu"; tint: v.can ? "#22B573" : "#EB4D4B"; text: v.st && v.st.vm ? "This is a virtual machine" : v.card_ ? v.card_.name.replace(/ \(.*/, "") : "No graphics card for VR"; sub: v.st && v.st.vm ? "VirtualBox can't lend its graphics card to games, so VR doesn't work here. Install Nexos on a real computer for this." : !v.card_ ? "VR needs a graphics card with Vulkan 1.3. A strong AMD card works best." : v.card_.kind === "discrete" ? "Can do VR" + (v.card_.vendor === 4318 ? ". AMD cards are smoother than NVIDIA ones for this." : "") : "It's built into the processor, so only simple VR games will run well." }
+        Row_ { icon: v.st && v.st.link === "wifi" ? "wifi" : "ethernet"; tint: v.st && v.st.link === "cable" ? "#22B573" : "#EF9A1D"; text: !v.st || v.st.link === "none" ? "Not on a network" : v.st.link === "cable" ? "On a network cable" : "On Wi-Fi"; last: true; sub: v.st && v.st.link === "cable" ? "Good. The headset should be on fast Wi-Fi (5 GHz) of the same network." : "It works better when this computer has a cable to the router, and only the headset is on Wi-Fi." } }
+    Btn { visible: !!v.st && !v.can && !v.sure; text: "Set it up anyway"; onClicked: v.sure = true }
+    Card { visible: !!v.st && (v.can || v.sure)
+        Step { n: "1"; ok: !!v.st && v.st.wivrn; t: "WiVRn on this computer"; s: ok ? "Installed" : "About 100 MB, plus a part it shares with other apps"; Spinner { visible: v.work; width: 18; height: 18; y: 6 } Btn { visible: !v.work; primary: !parent.parent.ok; text: v.st && v.st.wivrn ? "Remove" : "Get it"; onClicked: if (v.st.wivrn) { v.work = true; Sys.run(["nexos-vr", "remove"], () => { v.work = false; v.look() }) } else v.get() } }
+        Step { n: "2"; ok: !!v.st && v.st.steam; t: "Steam, for the games"; s: ok ? "Installed, and it knows about your headset" : "You can skip this if your games come from somewhere else"; Btn { visible: !!v.st && !v.st.steam; enabled: !v.work; text: "Get it"; onClicked: v.steam() } }
+        Step { n: "3"; t: "The app on your headset"; s: "Put the headset on, open its Store, look for WiVRn and get it. It's free."; Btn { icon: "globe"; text: "Show it"; onClicked: Sys.spawn(["xdg-open", "https://www.meta.com/experiences/7959676140827574/"]) } }
+        Step { n: "4"; last: true; enabled: !!v.st && v.st.wivrn; t: "Connect"; s: "Start WiVRn here and follow its steps. Then open WiVRn in the headset and press Connect next to this computer. After that, start a VR game in Steam."; Btn { primary: !!v.st && v.st.wivrn; text: "Start WiVRn"; onClicked: Sys.spawn(["nexos-vr", "start"]) } } }
+    Txt { visible: v.note !== ""; Layout.fillWidth: true; Layout.leftMargin: 4; text: v.note; color: v.work ? Theme.sub : Theme.bad; wrapMode: Text.WordWrap; elide: Text.ElideNone }
+}

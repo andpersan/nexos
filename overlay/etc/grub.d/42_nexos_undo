@@ -1,0 +1,15 @@
+#!/bin/sh
+# Going back to how the system was before an update, also when Nexos doesn't start any more
+set -e
+. /usr/share/grub/grub-mkconfig_lib
+[ -x /usr/libexec/nexos-undo ] && [ -d /.nexos-undo ] || exit 0
+L=$(/usr/libexec/nexos-undo grub 2>/dev/null) || exit 0; [ -n "$L" ] || exit 0
+D=$(${grub_probe:-grub-probe} --target=device /.nexos-undo); P=$(make_system_path_relative_to_its_root /.nexos-undo)
+if [ -n "${GRUB_DEVICE_UUID}" ] && [ -e "/dev/disk/by-uuid/${GRUB_DEVICE_UUID}" ]; then ROOT="UUID=${GRUB_DEVICE_UUID}"; else ROOT="${GRUB_DEVICE}"; fi
+if [ "$(stat -f -c %T /)" = btrfs ]; then V=$(make_system_path_relative_to_its_root /); [ -n "${V#/}" ] && ROOT="$ROOT rootflags=subvol=${V#/}"; fi
+A=$(prepare_grub_to_access_device "$D" | sed 's/^/\t/'); C=$(echo "$L" | wc -l); n=0
+echo "$L" | while IFS='|' read -r i k t; do
+  n=$((n + 1)); if [ $n = 2 ]; then echo "submenu 'Go back further' --class nexos {"; fi
+  printf "menuentry '%s' --class nexos {\n%s\n\tlinux %s/%s/root/boot/vmlinuz-%s root=%s ro %s quiet splash loglevel=3 nexos.undo=%s\n\tinitrd %s/%s/root/boot/initrd.img-%s\n}\n" "$t" "$A" "$P" "$i" "$k" "$ROOT" "$GRUB_CMDLINE_LINUX" "$i" "$P" "$i" "$k"
+  if [ $n -gt 1 ] && [ $n = "$C" ]; then echo "}"; fi
+done

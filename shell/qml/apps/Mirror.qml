@@ -1,18 +1,20 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import "../common"
-// An Android phone in a window: see it, touch it with the mouse, type with the keyboard
+// A phone in a window. Android: see it, touch it with the mouse, type with the keyboard. iPhone and iPad: see it.
 AppWindow {
-    id: w; width: 780; height: 600; minimumWidth: 680; minimumHeight: 560; title: "Phone Screen"
+    id: w; width: 780; height: 620; minimumWidth: 680; minimumHeight: 580; title: "Phone Screen"
     property var st: null; property string busy: ""; property string log: ""; property string note: ""; property bool adding: false; property string qr: ""; property bool scanned: false; property string way: "wifi"; property var qrp: null; property var live: ({}); property string rest: ""
     readonly property var phones: st ? st.phones : []; readonly property bool vm: Sys.read("/sys/class/dmi/id/product_name").indexOf("VirtualBox") >= 0
     function lines(t, f) { for (const l of t.split("\n")) if (l.trim()) { let o; try { o = JSON.parse(l) } catch (e) { continue } f(o) } }
     function say(t) { note = t; nt.restart() }
     Timer { id: nt; interval: 8000; onTriggered: w.note = "" }
-    function look() { if (asking) return; asking = true; Sys.run(["nexos-mirror", "state"], (c, o) => { asking = false; lines(o, x => { x.mine = !!x.mine || !!(st && st.mine); st = x; if (x.tool && !x.phones.length && !adding) begin() ; if (x.phones.some(p => p.state === "ok") && way === "usb" && adding) adding = false }) }) }
+    function look() { if (asking) return; asking = true; Sys.run(["nexos-mirror", "state"], (c, o) => { asking = false; lines(o, x => { x.mine = !!x.mine || !!(st && st.mine); st = x; if (x.tool && !x.phones.length && !adding && !apple) begin() ; if (x.phones.some(p => p.state === "ok") && way === "usb" && adding) adding = false }) }) }
     property bool asking: false
-    Component.onCompleted: look()
-    Timer { interval: 4000; repeat: true; running: w.visible && w.active && !w.busy && !!w.st && w.st.tool; onTriggered: w.look() }
+    Component.onCompleted: { if (Args[0] === "iphone") Config.set("mirrorKind", "iphone"); else if (Args[0] === "android") Config.set("mirrorKind", "android"); look(); ap.look() }
+    Connections { target: Sys; function onMessage(t) { if (t === "iphone" || t === "android") Config.set("mirrorKind", t); w.show(); w.raise(); w.requestActivate() } }
+    readonly property bool apple: Config.mirrorKind === "iphone"
+    Timer { interval: 4000; repeat: true; running: w.visible && w.active && !w.busy && !w.apple && !!w.st && w.st.tool; onTriggered: w.look() }
     function get() { busy = "get"; log = ""; Sys.stream(["pkexec", "/usr/libexec/nexos-helper", "mirror-install"], t => log = t.trim().split("\n").pop().slice(0, 90), c => { busy = ""; if (c) say(c === 126 || c === 127 ? "That needs your password." : log || "That didn't work."); look() }) }
     // ---- adding a phone
     function begin() { adding = true; if (way === "wifi") code() }
@@ -23,7 +25,8 @@ AppWindow {
     onWayChanged: if (adding && way === "wifi" && !qrp) code()
     onAddingChanged: if (!adding && qrp) { const p = qrp; qrp = null; Sys.stopStream(p) }
     // the phone's window stays when this one is closed; what's no longer needed stops
-    onClosing: e => { if (qrp) { const p = qrp; qrp = null; Sys.stopStream(p) } if (Object.keys(live).length) { e.accepted = false; w.hide() } else if (st && st.mine) Sys.spawn(["adb", "kill-server"]) }
+    onAppleChanged: { if (apple) { if (qrp) { const p = qrp; qrp = null; Sys.stopStream(p) } if (ap.tool && !ap.run) ap.start() } else { if (ap.run && !ap.on) ap.stop(); if (st && st.tool && !st.phones.length) { adding = false; begin() } } }
+    onClosing: e => { if (ap.run && !ap.on) ap.stop(); if (ap.on) { e.accepted = false; w.hide(); return } if (qrp) { const p = qrp; qrp = null; Sys.stopStream(p) } if (Object.keys(live).length) { e.accepted = false; w.hide() } else if (st && st.mine) Sys.spawn(["adb", "kill-server"]) }
     // ---- showing one
     function show(p) { if (live[p.serial]) { Sys.stopStream(live[p.serial]); return } const o = []; if (Config.mirrorDark !== false) o.push("--turn-screen-off"); if (Config.mirrorAwake !== false && !p.wifi) o.push("--stay-awake"); if (Config.mirrorSound === false || p.sdk < 30) o.push("--no-audio"); const q = Config.mirrorSize || "m"; o.push("--max-size=" + ({ s: 800, m: 1280, l: 1920 })[q], "--max-fps=" + (q === "s" ? 30 : 60), "--video-bit-rate=" + ({ s: "2M", m: "6M", l: "12M" })[q])
         const l = Object.assign({}, live); l[p.serial] = Sys.stream(["nexos-mirror", "show", p.serial, p.name].concat(o), t => lines(t, e => { if (e.end) say(/disconnected/i.test(e.why) ? "The phone was disconnected." : "It stopped: " + e.why.replace(/^ERROR: ?/, "")) }), () => { const k = Object.assign({}, live); delete k[p.serial]; live = k; if (!w.visible && !Object.keys(k).length) { if (st && st.mine) Sys.spawn(["adb", "kill-server"]); Qt.quit() } }); live = l }
@@ -31,13 +34,41 @@ AppWindow {
     component Big: Txt { font.pixelSize: 24; font.weight: Font.Bold }
     component Small: Txt { color: Theme.sub; font.pixelSize: 14; wrapMode: Text.WordWrap; elide: Text.ElideNone; lineHeight: 1.25 }
     component Step: Row { id: sp; property int n; property string t; width: parent.width; spacing: 12; Rectangle { width: 24; height: 24; radius: 12; color: Theme.a(Theme.accent, .16); Txt { anchors.centerIn: parent; text: sp.n; color: Theme.accent; font.weight: Font.Bold; font.pixelSize: 12 } } Txt { width: parent.width - 36; text: sp.t; wrapMode: Text.WordWrap; elide: Text.ElideNone; lineHeight: 1.2; topPadding: 3; textFormat: Text.StyledText } }
+    // ---- iPhone and iPad, over AirPlay
+    QtObject { id: ap; property bool tool: false; property bool known: false; property var run: null; property bool ready: false; property bool on: false; property string pin: ""; property string who: ""; property bool halt: false
+        function look() { Sys.run(["nexos-iphone", "state"], (c, o) => w.lines(o, x => { ap.tool = x.tool; ap.known = true; if (x.tool && w.apple && !ap.run) ap.start() })) }
+        function get() { w.busy = "apple"; w.log = ""; Sys.stream(["pkexec", "/usr/libexec/nexos-helper", "iphone-install"], t => w.log = t.trim().split("\n").pop().slice(0, 90), c => { w.busy = ""; if (c) w.say(c === 126 || c === 127 ? "That needs your password." : w.log || "That didn't work."); ap.look() }) }
+        function start() { const q = Config.mirrorSize || "m", top = Math.round((w.screen ? w.screen.height : 1080) - 130), h = q === "s" ? Math.min(720, top) : q === "l" ? 1440 : Math.min(1080, top), e = Math.floor(h / 2) * 2, b = Math.floor(e * 16 / 18) * 2; ready = false; pin = ""; halt = false
+            let p = null; p = run = Sys.stream(["nexos-iphone", "show", Config.nearbyName || "Nexos", b + "x" + e, q === "s" ? "30" : "60", Config.mirrorSound === false ? "0" : "1"], t => w.lines(t, o => { if (ap.run !== p && p) return; if (o.ready) { ap.ready = true; ap.pin = o.pin } else if (o.ask) ap.who = o.ask; else if (o.on === true) ap.on = true; else if (o.on === false) { if (ap.on && o.lost) w.say("The connection was lost."); ap.on = false; if (!w.visible) Qt.quit() } else if (o.error) w.say(o.error === "network" ? "This computer can't be announced on the network." : "A part for sound or pictures is missing."); else if (o.end && !ap.halt) w.say("It stopped: " + o.why) }), () => { if (ap.run !== p) return; ap.run = null; ap.ready = false; ap.on = false; if (!w.visible) Qt.quit() }) }
+        function stop() { if (!run) return; halt = true; const p = run; run = null; ready = false; on = false; Sys.stopStream(p) }
+        function again() { if (run) { stop(); wait.restart() } } }
+    Timer { id: wait; interval: 900; onTriggered: if (w.apple && !ap.run) ap.start() }
+    Item { visible: w.apple && ap.known && !ap.tool; anchors.fill: parent; Column { anchors.centerIn: parent; width: 470; spacing: 16; AppIcon { anchors.horizontalCenter: parent.horizontalCenter; icon: "nexos-mirror"; s: 104 } Big { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: "Your iPhone, on this screen" } Small { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: "Show your iPhone or iPad here over Wi-Fi, with sound. You can watch it, but not touch it from here, because Apple doesn't allow that. It needs a download first (about 30 MB)." }
+        Btn { anchors.horizontalCenter: parent.horizontalCenter; primary: true; implicitHeight: 38; text: w.busy ? "Getting it…" : "Get it"; enabled: !w.busy; onClicked: ap.get() } Bar { visible: w.busy === "apple"; anchors.horizontalCenter: parent.horizontalCenter; width: 280; busy: true } Txt { visible: w.busy === "apple"; width: parent.width; horizontalAlignment: Text.AlignHCenter; color: Theme.sub; font.pixelSize: 12; text: w.log } } }
+    Item { visible: w.apple && ap.tool; anchors.fill: parent; anchors.margins: 30; anchors.topMargin: 64
+        Big { width: parent.width; text: ap.on ? (ap.who || "Your iPhone") + " is on the screen" : "Show your iPhone or iPad" }
+        Column { visible: !ap.on; y: 54; width: parent.width - 270; spacing: 13
+            Step { n: 1; t: "Connect the iPhone to the same Wi-Fi as this computer." }
+            Step { n: 2; t: "Swipe down from the top right corner of its screen. (On an iPhone with a Home button, swipe up from the bottom.)" }
+            Step { n: 3; t: "Tap <b>Screen Mirroring</b>, the two rectangles on top of each other, and pick <b>" + (Config.nearbyName || "Nexos").replace(/</g, "&lt;") + "</b>." }
+            Step { n: 4; t: "If the iPhone asks for a code, type the one you see here. It asks only the first time." }
+            Small { visible: w.vm; width: parent.width; font.pixelSize: 12; text: "In VirtualBox: set Devices › Network › Network Settings › “Attached to” to Bridged Adapter first, or your iPhone can't see this computer." } }
+        Column { visible: ap.on; y: 54; width: parent.width - 40; spacing: 14; Small { width: parent.width; text: "It has its own window. Drag a corner to make it bigger. To stop, tap Stop Mirroring on the iPhone, or press the button here." } Btn { text: "Stop"; onClicked: ap.again() } }
+        Rectangle { visible: !ap.on; anchors.right: parent.right; y: 54; width: 240; height: 190; radius: 18; color: Theme.card; border.width: 1; border.color: Theme.line
+            Spinner { visible: !ap.ready && !!ap.run; anchors.centerIn: parent; width: 30; height: 30 } Btn { visible: !ap.run && !wait.running; anchors.centerIn: parent; text: "Start"; onClicked: ap.start() }
+            Column { visible: ap.ready; anchors.centerIn: parent; spacing: 8; Txt { width: 220; horizontalAlignment: Text.AlignHCenter; color: Theme.sub; text: "The code" } Txt { width: 220; horizontalAlignment: Text.AlignHCenter; font.pixelSize: 46; font.weight: Font.Bold; font.letterSpacing: 6; leftPadding: 6; text: ap.pin } Txt { width: 220; horizontalAlignment: Text.AlignHCenter; color: Theme.sub; font.pixelSize: 12; text: ap.who ? ap.who + " is connecting…" : "Waiting for your iPhone" } } }
+        Rectangle { anchors.bottom: parent.bottom; anchors.bottomMargin: 10; width: parent.width; height: 101; radius: 14; color: Theme.card; border.width: 1; border.color: Theme.line
+            Txt { x: 16; y: 0; height: 50; text: "Play its sound here" } Toggle { anchors.right: parent.right; anchors.rightMargin: 16; y: 13; on: Config.mirrorSound !== false; onToggled: v => { Config.set("mirrorSound", v); ap.again() } } Rectangle { x: 16; y: 50; width: parent.width - 16; height: 1; color: Theme.line }
+            Txt { x: 16; y: 51; height: 50; text: "Picture" } Picker { anchors.right: parent.right; anchors.rightMargin: 16; y: 61; width: 190; value: Config.mirrorSize || "m"; options: [["s", "Light, for slow computers"], ["m", "Good"], ["l", "Sharpest"]]; onPicked: v => { Config.set("mirrorSize", v); ap.again() } } } }
+
+    Item { visible: !w.apple; anchors.fill: parent
     // ---- not here yet
-    Item { visible: !!w.st && !w.st.tool; anchors.fill: parent; Column { anchors.centerIn: parent; width: 470; spacing: 16; AppIcon { anchors.horizontalCenter: parent.horizontalCenter; icon: "nexos-mirror"; s: 104 } Big { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: "Your phone, on this screen" } Small { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: "See your Android phone in a window, use it with the mouse and type with the keyboard. It needs a small download first (a few megabytes). iPhones don't allow this." }
+    Item { visible: !!w.st && !w.st.tool; anchors.fill: parent; Column { anchors.centerIn: parent; width: 470; spacing: 16; AppIcon { anchors.horizontalCenter: parent.horizontalCenter; icon: "nexos-mirror"; s: 104 } Big { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: "Your phone, on this screen" } Small { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: "See your Android phone in a window, use it with the mouse and type with the keyboard. It needs a small download first (a few megabytes)." }
         Btn { anchors.horizontalCenter: parent.horizontalCenter; primary: true; implicitHeight: 38; text: w.busy ? "Getting it…" : "Get it"; enabled: !w.busy; onClicked: w.get() } Bar { visible: w.busy === "get"; anchors.horizontalCenter: parent.horizontalCenter; width: 280; busy: true } Txt { visible: w.busy === "get"; width: parent.width; horizontalAlignment: Text.AlignHCenter; color: Theme.sub; font.pixelSize: 12; text: w.log } } }
     Spinner { visible: !w.st; anchors.centerIn: parent; width: 30; height: 30 }
 
     // ---- the phones
-    Item { visible: !!w.st && w.st.tool && !w.adding; anchors.fill: parent; anchors.margins: 30; anchors.topMargin: 52
+    Item { visible: !!w.st && w.st.tool && !w.adding; anchors.fill: parent; anchors.margins: 30; anchors.topMargin: 64
         Big { text: "Your phones" } Btn { anchors.right: parent.right; y: 0; icon: "plus"; text: "Add a phone"; onClicked: w.begin() }
         Column { y: 54; width: parent.width; spacing: 10; Repeater { model: w.phones; Rectangle { id: p; required property var modelData; readonly property bool on: !!w.live[modelData.serial]; width: parent.width; height: 84; radius: 16; color: Theme.card; border.width: 1; border.color: Theme.line
             Rectangle { x: 18; anchors.verticalCenter: parent.verticalCenter; width: 34; height: 56; radius: 8; color: p.on ? Theme.accent : Theme.press; Rectangle { anchors.centerIn: parent; width: 26; height: 44; radius: 4; color: p.on ? "#80FFFFFF" : Theme.bg } } Txt { x: 70; y: 21; width: parent.width - 250; text: p.modelData.name; font.pixelSize: 15; font.weight: Font.DemiBold }
@@ -50,7 +81,7 @@ AppWindow {
             Txt { width: parent.width; font.pixelSize: 12; color: Theme.sub; wrapMode: Text.WordWrap; maximumLineCount: 2; text: "Right-click is Back, middle-click is Home. Drop a photo or an .apk onto the phone's window to put it on the phone. Copy and paste work both ways." } } }
 
     // ---- adding one
-    Item { visible: !!w.st && w.st.tool && w.adding; anchors.fill: parent; anchors.margins: 30; anchors.topMargin: 52
+    Item { visible: !!w.st && w.st.tool && w.adding; anchors.fill: parent; anchors.margins: 30; anchors.topMargin: 64
         Big { text: "Add your Android phone" } Btn { visible: w.phones.length > 0; anchors.right: parent.right; text: "Cancel"; onClicked: w.adding = false }
         Rectangle { y: 44; width: 292; height: 34; radius: 9; color: Theme.hover; Row { x: 3; y: 3; Repeater { model: [["wifi", "Over Wi-Fi"], ["usb", "With a cable"]]; Rectangle { required property var modelData; width: 143; height: 28; radius: 7; color: w.way === modelData[0] ? Theme.card : "transparent"; Txt { anchors.centerIn: parent; text: parent.modelData[1]; font.weight: w.way === parent.modelData[0] ? Font.DemiBold : Font.Medium } MouseArea { anchors.fill: parent; onClicked: w.way = parent.modelData[0] } } } } }
         Column { y: 100; width: w.way === "wifi" ? parent.width - 270 : parent.width - 20; spacing: 13
@@ -65,6 +96,8 @@ AppWindow {
         Rectangle { visible: w.way === "wifi"; anchors.right: parent.right; y: 100; width: 240; height: 270; radius: 18; color: Theme.card; border.width: 1; border.color: Theme.line
             Rectangle { x: 14; y: 14; width: 212; height: 212; radius: 10; color: "#FFFFFF"; Image { visible: !!w.qr && !w.scanned; anchors.fill: parent; anchors.margins: 4; smooth: false; cache: false; fillMode: Image.PreserveAspectFit; source: w.qr ? "file://" + w.qr : "" } Spinner { visible: w.scanned || (!w.qr && !!w.qrp); anchors.centerIn: parent; width: 32; height: 32 } Btn { visible: !w.qr && !w.qrp; anchors.centerIn: parent; text: "New code"; onClicked: w.code() } }
             Txt { y: 236; width: parent.width; horizontalAlignment: Text.AlignHCenter; color: Theme.sub; font.pixelSize: 12; text: w.scanned ? "Found it. Linking…" : w.qr ? "Waiting for your phone" : "" } } }
+    }
+    Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 12; width: 246; height: 32; radius: 9; color: Theme.hover; Row { x: 3; y: 3; Repeater { model: [["android", "Android"], ["iphone", "iPhone, iPad"]]; Rectangle { required property var modelData; readonly property bool sel: w.apple === (modelData[0] === "iphone"); width: 120; height: 26; radius: 7; color: sel ? Theme.card : "transparent"; Txt { anchors.centerIn: parent; text: parent.modelData[1]; font.weight: parent.sel ? Font.DemiBold : Font.Medium } MouseArea { anchors.fill: parent; onClicked: Config.set("mirrorKind", parent.modelData[0]) } } } } }
     Popup { id: hand; anchors.centerIn: Overlay.overlay; modal: true; width: 420; padding: 22; onOpened: { if (w.qrp) { const p = w.qrp; w.qrp = null; w.qr = ""; Sys.stopStream(p) } hf.forceActiveFocus() } background: Rectangle { radius: 16; color: Theme.card; border.width: 1; border.color: Theme.line }
         contentItem: Column { spacing: 12; Txt { text: "Pair with numbers"; font.pixelSize: 16; font.weight: Font.Bold } Txt { width: 376; wrapMode: Text.WordWrap; maximumLineCount: 4; lineHeight: 1.2; color: Theme.sub; text: "In Wireless debugging on the phone, tap “Pair device with pairing code” and type what it shows." } Field { id: hf; width: 376; placeholderText: "Address and port, like 192.168.1.20:37129" } Field { id: hc; width: 376; placeholderText: "Code with 6 digits"; onAccepted: hb.clicked() }
             Row { spacing: 8; Btn { id: hb; primary: true; text: w.busy === "pair" ? "One moment…" : "Pair"; enabled: !w.busy && /:\d+$/.test(hf.text.trim()) && hc.text.replace(/\s/g, "").length >= 6; onClicked: w.pairWith(hf.text, hc.text) } Btn { text: "Cancel"; onClicked: hand.close() } } } }

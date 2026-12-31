@@ -80,13 +80,25 @@ case "${1:-}" in
     echo "scrcpy scrcpy/update_server boolean false" | debconf-set-selections; refresh
     $APT --no-install-recommends install adb qrencode curl ca-certificates scrcpy/trixie-backports || { [ -x /usr/bin/scrcpy ] || rm -f /etc/apt/sources.list.d/nexos-backports.sources; echo "The download didn't finish. Check your internet and try again."; exit 1; }
     /usr/libexec/scrcpy-update-server || { sleep 3; /usr/libexec/scrcpy-update-server; } || { echo "One part couldn't be downloaded. Try again later."; exit 1; };;
+  iphone-install) refresh; $APT --no-install-recommends install nexos-uxplay || { echo "The download didn't finish. Check your internet and try again."; exit 1; };;
+  iphone-remove) $APT purge nexos-uxplay && $APT autoremove;;
   mirror-remove) $APT purge scrcpy; rm -f /etc/apt/sources.list.d/nexos-backports.sources; $APT autoremove;;
+  proton-install) dpkg --add-architecture i386; refresh; $APT --no-install-recommends install nexos-umu python3-truststore libvulkan1 mesa-vulkan-drivers libvulkan1:i386 mesa-vulkan-drivers:i386 libgl1-mesa-dri:i386 libglx-mesa0:i386 || { echo "The download didn't finish. Check your internet and try again."; exit 1; };;
+  proton-remove) $APT purge nexos-umu && $APT autoremove;;
   wine-remove) $APT purge 'wine*' winetricks && $APT autoremove;;
   deb-install) F=$(readlink -f "${2:-}"); case "$F" in *.deb) [ -f "$F" ] || exit 1; T=$(mktemp -d); cp "$F" "$T/app.deb"; chmod -R a+rX "$T"; refresh; $APT install "$T/app.deb"; R=$?; rm -rf "$T"; exit $R;; *) exit 1;; esac;;
   deb-remove) [[ "${2:-}" =~ ^[a-z0-9][a-z0-9+.-]+$ ]] || exit 1; case "$2" in nexos*|wayfire|systemd*|linux-image*|libc6|bash|sudo|greetd|firefox-esr-l10n) echo "That is part of Nexos."; exit 1;; esac; $APT purge "$2" && $APT autoremove;;
   pkg-install) shift; for p; do [[ "$p" =~ ^[a-z0-9][a-z0-9+.:-]+$ ]] || exit 1; done; refresh; $APT install "$@";;
   check) refresh || exit 1; apt-get -s full-upgrade | grep -c '^Inst' || true;;
-  update) refresh && $APT full-upgrade && $APT autoremove && apt-get clean || exit 1; [ -x /usr/libexec/scrcpy-update-server ] && /usr/libexec/scrcpy-update-server >/dev/null 2>&1; exit 0;;
+  clean-system) A=$(df --output=avail -B1 / | tail -1); apt-get clean; $APT autoremove >/dev/null 2>&1; journalctl --vacuum-size=40M >/dev/null 2>&1; sync; echo "{\"won\":$(( $(df --output=avail -B1 / | tail -1) - A ))}";;
+  storage-install) refresh; $APT --no-install-recommends install nexos-czkawka;;
+  undo-save) echo "Saving the system…"; exec /usr/libexec/nexos-undo save you;;
+  undo) [[ "${2:-}" =~ ^[0-9]{8}-[0-9]{6}$ ]] && /usr/libexec/nexos-undo go "$2" && { sleep 1; systemctl reboot; };;
+  undo-drop) [[ "${2:-}" =~ ^[0-9]{8}-[0-9]{6}$ ]] && /usr/libexec/nexos-undo drop "$2";;
+  update) refresh || exit 1; if apt-get -s full-upgrade | grep -q "^Inst"; then echo "Saving the system first, so you can go back…"; /usr/libexec/nexos-undo save update || true; fi
+    $APT full-upgrade && $APT autoremove && apt-get clean || exit 1; [ -x /usr/libexec/scrcpy-update-server ] && /usr/libexec/scrcpy-update-server >/dev/null 2>&1; [ -d /.nexos-undo ] && /usr/libexec/nexos-undo sizes; exit 0;;
+  printer) shift; [ "${1:-}" != old ] || refresh || true; exec /usr/libexec/nexos-printer "$@";;
+  adblock) shift; exec /usr/libexec/nexos-adblock "$@";;
   timezone) [ -f "/usr/share/zoneinfo/${2:-}" ] && [[ "$2" =~ ^[A-Za-z0-9_+/-]+$ ]] && timedatectl set-timezone "$2";;
   keyboard) [[ "${2:-}" =~ ^[a-z]{2,8}$ ]] && sed -i "s/^XKBLAYOUT=.*/XKBLAYOUT=\"$2\"/" /etc/default/keyboard;;
   hostname) [[ "${2:-}" =~ ^[a-zA-Z0-9][a-zA-Z0-9-]{0,62}$ ]] && hostnamectl set-hostname "$2" && sed -i "s/^127\.0\.1\.1.*/127.0.1.1\t$2/" /etc/hosts;;

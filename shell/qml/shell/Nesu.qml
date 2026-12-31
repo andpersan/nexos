@@ -164,6 +164,7 @@ Window {
         case "power": if (a.v === "lock") quietly(() => shell.lock()); else { const v = a.v; slow.interval = 1400; quietly(() => { slow.interval = 280; shell.doPower(v) }) } break
         case "trash": Sys.run(["gio", "trash", "--empty"], () => { if (Config.uiSounds) Sys.sound("trash") }); break
         case "shot": quietly(() => go(["nexos-screenshot", "full"])); break
+        case "scantext": quietly(() => go(["nexos-screenshot", "text"])); break
         case "film": quietly(() => shell.record("full")); break
         case "run": go(a.v); break
         case "saver": quietly(() => shell.saver(true)); break

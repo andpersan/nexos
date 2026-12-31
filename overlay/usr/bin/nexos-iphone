@@ -1,0 +1,38 @@
+#!/usr/bin/python3 -I
+"""Lets an iPhone or iPad show its screen here over AirPlay, with UxPlay (github.com/FDH2/UxPlay).
+  nexos-iphone state
+  nexos-iphone show <name> <width>x<height> <pictures per second> <sound: 1 or 0>     says what happens, one JSON line at a time"""
+import ctypes, json, os, re, secrets, shutil, signal, subprocess, sys, time
+def say(**o): print(json.dumps(o, ensure_ascii=False), flush=True)
+def leash(): ctypes.CDLL(None).prctl(1, signal.SIGTERM)   # stops when the window that started it is gone
+def show(name, size, fps, sound):
+    d = os.path.expanduser("~/.local/share/nexos/iphone"); os.makedirs(d, mode=0o700, exist_ok=True); pin = f"{secrets.randbelow(9000) + 1000}"; soft = os.environ.get("NEXOS_SOFT") == "1"
+    env = dict(os.environ, GST_REGISTRY=os.path.expanduser("~/.cache/nexos-gst.bin")); env.pop("UXPLAYRC", None); open(d + "/options", "a").close(); p = None
+    def end(*_):
+        if p and p.poll() is None: p.terminate()
+        sys.exit(0)
+    leash(); signal.signal(signal.SIGTERM, end); signal.signal(signal.SIGINT, end)
+    for sink in (["ximagesink"] if soft else ["xvimagesink", "ximagesink"]):   # not every graphics card has the faster one
+        t0 = time.time(); p = subprocess.Popen(["stdbuf", "-oL", "uxplay", "-rc", d + "/options", "-n", name, "-nh", "-pin", pin, "-reg", d + "/phones", "-key", d + "/key.pem", "-s", f"{size}@{fps}", "-fps", fps, "-vs", sink, *(["-as", "pulsesink"] if sound == "1" else ["-as", "0"]), "-reset", "12", "-nofreeze"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, errors="replace", env=env, preexec_fn=leash)
+        ready = False; last = ""; socks = set(); who = ""
+        for l in p.stdout:
+            l = l.strip()
+            if not l: continue
+            last = l
+            if not ready and "Initialized server socket" in l: ready = True; say(ready=True, pin=pin)
+            if m := re.match(r"connection request from (.*) \((.*?)\) with deviceID", l): who = m[1]; say(ask=who, model=m[2])
+            elif "Begin streaming to GStreamer video" in l: say(on=True, who=who)
+            elif m := re.match(r"Accepted \S+ client on socket (\d+)", l): socks.add(m[1])
+            elif m := re.search(r"(?:closed on|connection for) socket (\d+)", l):
+                socks.discard(m[1])
+                if not socks: say(on=False)
+            elif "lost connection with client" in l: say(on=False, lost=True)
+            elif "No DNS-SD Server" in l or "dnssd" in l and "failed" in l: say(error="network")
+            elif "missing" in l and "libav" in l: say(error="parts")
+        p.wait()
+        if ready or time.time() - t0 > 8 or "renderer" not in last and "architecture" not in last and "fullscreen" not in last and "others" not in last: break
+    say(end=True, why=last[:200])
+a = sys.argv[1:] or [""]
+if a[0] == "state": say(tool=bool(shutil.which("uxplay")))
+elif a[0] == "show" and len(a) == 5 and re.fullmatch(r"\d{3,4}x\d{3,4}", a[2]) and a[3].isdigit(): show(a[1][:50] or "Nexos", a[2], a[3], a[4])
+else: print(__doc__); sys.exit(2)

@@ -37,6 +37,7 @@ jobs:
         run: |
           sudo scripts/make-dev.sh
           sudo scripts/build-iso.sh
+          sudo scripts/make-extras.sh
           sudo chown -R "$USER" out build/*.deb
 
       - name: Put the disc under Releases

@@ -6,6 +6,7 @@ K=$(ls -v /boot/vmlinuz-* 2>/dev/null | tail -1); [ -n "$K" ] || exit 0
 V=${K#/boot/vmlinuz-}; R=$(make_system_path_relative_to_its_root /boot)
 D=$(${grub_probe:-grub-probe} --target=device /boot)
 if [ -n "${GRUB_DEVICE_UUID}" ] && [ -e "/dev/disk/by-uuid/${GRUB_DEVICE_UUID}" ]; then ROOT="UUID=${GRUB_DEVICE_UUID}"; else ROOT="${GRUB_DEVICE}"; fi
+if [ "$(stat -f -c %T /)" = btrfs ]; then S=$(make_system_path_relative_to_its_root /); [ -n "${S#/}" ] && ROOT="$ROOT rootflags=subvol=${S#/}"; fi
 echo "menuentry 'Nexos (simple graphics)' --class nexos {"
 prepare_grub_to_access_device "$D" | sed 's/^/\t/'
 echo "	linux $R/vmlinuz-$V root=$ROOT ro ${GRUB_CMDLINE_LINUX} quiet splash loglevel=3 nomodeset nexos.safe"
