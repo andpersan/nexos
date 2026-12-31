@@ -25,7 +25,7 @@ Window {
     MouseArea { anchors.fill: parent; onClicked: w.shell.launcher = false; onWheel: e => { const n = pages.currentIndex + (e.angleDelta.y + e.angleDelta.x < 0 ? 1 : -1); if (n >= 0 && n < pages.count && !wheelT.running) { pages.currentIndex = n; wheelT.restart() } } Timer { id: wheelT; interval: 260 } }
     Item {
         anchors.fill: parent; opacity: w.on; scale: 1.14 - .14 * w.on
-        TextField { id: q; width: 280; height: 34; anchors.horizontalCenter: parent.horizontalCenter; y: 52; color: "#FFFFFF"; font.family: Theme.font; font.pixelSize: 14; placeholderText: "Search apps"; placeholderTextColor: "#B3FFFFFF"; leftPadding: 36; verticalAlignment: TextInput.AlignVCenter
+        TextField { id: q; width: 280; height: 34; anchors.horizontalCenter: parent.horizontalCenter; y: 52; color: "#FFFFFF"; font.family: Theme.font; font.pixelSize: 14; placeholderText: "Search apps"; placeholderTextColor: "#B3FFFFFF"; leftPadding: 36; topPadding: Math.max(0, contentHeight - Math.ceil(font.pixelSize * 1.22)) - 24; bottomPadding: -24; verticalAlignment: TextInput.AlignVCenter
             background: Rectangle { radius: 10; color: "#2EFFFFFF"; border.width: 1; border.color: "#33FFFFFF"; Sym { name: "search"; s: 16; x: 11; anchors.verticalCenter: parent.verticalCenter; color: "#D9FFFFFF" } }
             Keys.onEscapePressed: { if (text) text = ""; else w.shell.launcher = false }
             Keys.onReturnPressed: if (w.apps.length) { w.shell.launcher = false; w.shell.start(w.apps[0].id) }

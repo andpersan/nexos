@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Characters
+Comment=Every letter and sign of every language
+Exec=nexos characters
+Icon=nexos-characters
+Categories=Utility;
+Keywords=unicode;symbols;special;letters;accents;character;map;signs;alphabet;
+StartupWMClass=org.nexos.characters

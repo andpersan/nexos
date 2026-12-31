@@ -103,7 +103,7 @@ Super+Q      close             Super+M    minimize
 Super+arrows half screen       Super+L    lock
 Super+Shift+4  picture of part of the screen
 Super+Shift+5  pictures and films of the screen
-Super+V      things you copied  Super+.    emoji
+Super+V      things you copied  Super+.    emoji, letters, signs
 In VirtualBox, Windows may catch the Super key. Input > Keyboard >
 Keyboard Settings has "Auto Capture Keyboard".
 

@@ -6,7 +6,7 @@ strip(){ grep -v '^#' "$1" | tr -s ' \n' '\n' | grep . | paste -sd, ; }
 in_(){ scripts/chroot.sh $R env DEBIAN_FRONTEND=noninteractive "$@"; }
 unmount(){ for m in src tmp run dev/shm dev/pts dev sys proc; do mountpoint -q $R/$m && umount $R/$m || true; done; rmdir $R/src 2>/dev/null || true; }
 trap unmount EXIT
-scripts/make-deb.sh >/dev/null
+scripts/make-deb.sh >/dev/null; scripts/make-fonts-deb.sh >/dev/null; F=$(cat fonts/VERSION)
 if [ "$STAGE" = rootfs ]; then
   unmount; rm -rf "${R:?}"
   mmdebstrap --mode=root --variant=minbase --keyring=/usr/share/keyrings/debian-archive-keyring.gpg --aptopt='APT::Install-Recommends "false"' --aptopt='APT::Sandbox::User "root"' \
@@ -27,7 +27,7 @@ P
 fi
 # --- our own parts
 cp -a sys/. $R/
-in_ sh -c 'apt-get update -qq -o Dir::Etc::sourceparts=-; cp /src/build/waydroid/*.deb /src/build/nexos-desktop_'$V'_amd64.deb /tmp/; apt-get install -y -qq --reinstall -o Dpkg::Options::=--force-confnew -o Dpkg::Options::=--force-overwrite /tmp/*.deb' 2>&1 | grep -vE "^(Get|Fetched|\(Reading|Preparing|Unpacking|Selecting|Setting|Processing)" || true
+in_ sh -c 'apt-get update -qq -o Dir::Etc::sourceparts=-; cp /src/build/waydroid/*.deb /src/build/nexos-desktop_'$V'_amd64.deb /src/build/nexos-fonts_'$F'_all.deb /tmp/; apt-get install -y -qq --reinstall -o Dpkg::Options::=--force-confnew -o Dpkg::Options::=--force-overwrite /tmp/*.deb' 2>&1 | grep -vE "^(Get|Fetched|\(Reading|Preparing|Unpacking|Selecting|Setting|Processing)" || true
 cp -a sys/. $R/
 echo 'deb [signed-by=/usr/share/keyrings/waydroid.gpg] https://repo.waydro.id/ trixie main' > $R/etc/apt/sources.list.d/waydroid.list
 cp build/sources.list $R/etc/apt/sources.list; rm -f $R/etc/apt/sources.list.d/0000*; rm -f $R/etc/apt/apt.conf.d/99mmdebstrap

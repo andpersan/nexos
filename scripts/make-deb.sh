@@ -15,7 +15,7 @@ Architecture: amd64
 Maintainer: Nexos <nexos@localhost>
 Section: x11
 Priority: optional
-Depends: $(cat build/shlibs), $Q, wayfire (>= 0.9), wayfire (<< 0.10), labwc, xinit, xserver-xorg-core, xserver-xorg-legacy, xserver-xorg-video-fbdev, xserver-xorg-input-libinput, greetd, plymouth, plymouth-label, swaylock, swayidle, grim, slurp, wf-recorder, ffmpeg, libsodium23, restic, wl-clipboard, wtype, wlr-randr, wlsunset, jq, playerctl, brightnessctl, network-manager, pulseaudio-utils, wireplumber, pipewire-bin, libspa-0.2-bluetooth, bluez, bluez-obexd, openssl, python3, foot, thunar, libnotify-bin, fonts-inter, fonts-jetbrains-mono, adwaita-icon-theme, mate-polkit, xdg-user-dirs, xdg-utils, flatpak, bubblewrap, passwd, polkitd, pkexec, curl
+Depends: $(cat build/shlibs), $Q, wayfire (>= 0.9), wayfire (<< 0.10), labwc, xinit, xserver-xorg-core, xserver-xorg-legacy, xserver-xorg-video-fbdev, xserver-xorg-input-libinput, greetd, plymouth, plymouth-label, swaylock, swayidle, grim, slurp, wf-recorder, ffmpeg, libsodium23, restic, wl-clipboard, wtype, wlr-randr, wlsunset, jq, playerctl, brightnessctl, network-manager, pulseaudio-utils, wireplumber, pipewire-bin, libspa-0.2-bluetooth, bluez, bluez-obexd, openssl, python3, foot, thunar, libnotify-bin, fonts-inter, fonts-jetbrains-mono, nexos-fonts (>= 18), adwaita-icon-theme, mate-polkit, xdg-user-dirs, xdg-utils, flatpak, bubblewrap, passwd, polkitd, pkexec, curl
 Description: The Nexos desktop
  Menu bar, dock, launcher, search, control center, settings, store and window effects.
 C

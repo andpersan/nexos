@@ -295,7 +295,7 @@ Window {
                         MouseArea { id: cm; anchors.fill: parent; hoverEnabled: true; onClicked: w.chip(ch.modelData) } } } }
             Item { width: parent.width; height: 38; visible: !w.ringing
                 Rectangle { anchors.fill: parent; radius: 19; color: Theme.dark ? "#33000000" : "#B3FFFFFF"; border.width: 1; border.color: q.activeFocus ? Theme.a(Theme.accent, .6) : Theme.line }
-                TextField { id: q; x: 14; width: parent.width - 54; height: 38; font.family: Theme.font; font.pixelSize: 14; color: Theme.text; placeholderText: w.ask ? "Type your answer" : "Ask me anything"; placeholderTextColor: Theme.sub; selectionColor: Theme.accent; background: null; verticalAlignment: TextInput.AlignVCenter; leftPadding: 2
+                TextField { id: q; x: 14; width: parent.width - 54; height: 38; font.family: Theme.font; font.pixelSize: 14; color: Theme.text; placeholderText: w.ask ? "Type your answer" : "Ask me anything"; placeholderTextColor: Theme.sub; selectionColor: Theme.accent; background: null; topPadding: Math.max(0, contentHeight - Math.ceil(font.pixelSize * 1.22)) - 24; bottomPadding: -24; verticalAlignment: TextInput.AlignVCenter; leftPadding: 2
                     onAccepted: if (text.trim()) { if (voice.running) voice.send("hush"); w.typing = true; w.talk(text, false) }
                     onTextEdited: { bye.stop(); if (w.mood === "listening") { voice.send("stop"); w.mood = "idle" } }
                     Keys.onEscapePressed: w.hide()

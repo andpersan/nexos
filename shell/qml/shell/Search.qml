@@ -9,6 +9,7 @@ Window {
     property real on: 0
     property var files: []
     property int sel: 0
+    property point at: Qt.point(-1, -1)      // where the pointer is: only when it moves does it choose
     LS.Window.layer: LS.Window.LayerOverlay
     LS.Window.anchors: LS.Window.AnchorTop | LS.Window.AnchorBottom | LS.Window.AnchorLeft | LS.Window.AnchorRight
     LS.Window.exclusionZone: -1
@@ -36,7 +37,7 @@ Window {
         r.push({ head: "Web", t: "Search the web for “" + s + "”", sub: "", icon: "firefox-esr", act: () => Sys.spawn(["xdg-open", "https://duckduckgo.com/?q=" + encodeURIComponent(s)]) })
         return r
     }
-    onHitsChanged: sel = 0
+    onHitsChanged: { sel = 0; at = Qt.point(-1, -1) }
     Timer { id: ft; interval: 220; onTriggered: { const s = q.text.trim(); if (s.length < 2) { w.files = []; return } Sys.run(["timeout", "4", "find", Sys.home, "-maxdepth", "6", "-name", ".*", "-prune", "-o", "-iname", "*" + s.replace(/[*?\[\]\\]/g, "") + "*", "-print"], (c, o) => { if (q.text.trim() === s) w.files = o.split("\n").filter(x => x).slice(0, 12) }) } }
     function go(i) { const h = hits[i]; if (!h) return; w.shell.search = false; h.act() }
     MouseArea { anchors.fill: parent; onClicked: w.shell.search = false }
@@ -45,7 +46,7 @@ Window {
         Behavior on height { NumberAnimation { duration: Theme.t(180); easing.type: Easing.OutCubic } }
         clip: true; MouseArea { anchors.fill: parent }
         Sym { name: "search"; s: 24; x: 18; y: 17; color: Theme.sub }
-        TextField { id: q; x: 50; y: 5; width: parent.width - 66; height: 48; font.family: Theme.font; font.pixelSize: 22; color: Theme.text; placeholderText: "Search apps, files, settings or the web"; placeholderTextColor: Theme.sub; selectionColor: Theme.accent; background: null; verticalAlignment: TextInput.AlignVCenter; onTextChanged: ft.restart()
+        TextField { id: q; x: 50; y: 5; width: parent.width - 66; height: 48; font.family: Theme.font; font.pixelSize: 22; color: Theme.text; placeholderText: "Search apps, files, settings or the web"; placeholderTextColor: Theme.sub; selectionColor: Theme.accent; background: null; topPadding: Math.max(0, contentHeight - Math.ceil(font.pixelSize * 1.22)) - 24; bottomPadding: -24; verticalAlignment: TextInput.AlignVCenter; onTextChanged: ft.restart()
             Keys.onEscapePressed: { if (text) text = ""; else w.shell.search = false } Keys.onReturnPressed: w.go(w.sel); Keys.onDownPressed: w.sel = Math.min(w.hits.length - 1, w.sel + 1); Keys.onUpPressed: w.sel = Math.max(0, w.sel - 1) }
         Rectangle { visible: w.hits.length; y: 57; x: 12; width: parent.width - 24; height: 1; color: Theme.line }
         Column { id: list; y: 62; x: 8; width: parent.width - 16
@@ -55,6 +56,6 @@ Window {
                     Rectangle { width: parent.width; height: 40; anchors.bottom: parent.bottom; radius: 10; color: w.sel === h.index ? Theme.accent : "transparent"
                         AppIcon { x: 9; s: 28; anchors.verticalCenter: parent.verticalCenter; icon: h.modelData.icon }
                         Column { x: 47; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 60; Txt { width: parent.width; text: h.modelData.t; font.weight: Font.Medium; color: w.sel === h.index ? "#FFFFFF" : Theme.text } Txt { visible: !!h.modelData.sub; width: parent.width; text: h.modelData.sub; font.pixelSize: 11; color: w.sel === h.index ? "#D9FFFFFF" : Theme.sub } }
-                        MouseArea { anchors.fill: parent; hoverEnabled: true; onPositionChanged: w.sel = h.index; onClicked: w.go(h.index) } } } } }
+                        MouseArea { anchors.fill: parent; hoverEnabled: true; onPositionChanged: m => { const p = mapToItem(null, m.x, m.y); if (w.at.x >= 0 && (p.x !== w.at.x || p.y !== w.at.y)) w.sel = h.index; w.at = p } onClicked: w.go(h.index) } } } } }
     }
 }

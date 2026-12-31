@@ -5,5 +5,9 @@
 - Game Mode: full speed and no notifications while you play, and a counter for frames per second if you like. Super + G switches it.
 - A live pill in the menu bar shows music, timers, calls, downloads and recordings. Point at it and it opens.
 - More people: add accounts, let a guest in for a moment, and set a time limit and a bedtime for children under Settings > Screen Time. It also shows you how long you used each app.
+- Every letter and sign in the world: Nexos can now show all of Unicode 18, from Korean and Hindi to hieroglyphs. The few that no free font has drawn yet show a small box with their number.
+- Characters: a new app to find any of them by name, meaning or number and copy it. Super + . types them right where you are, next to the emoji.
+- Settings > Keyboard has every keyboard layout now, and a key for accents, so ' and e make é.
+- Fixed: some Nexos apps closed by themselves when they had to show Hindi, Bengali, Tamil, Khmer and a few other languages.
 - Screen corners can do much more now, and open any app.
 - Nesu knows all of it: "turn on game mode", "make a game", "how long have I been on the computer today".

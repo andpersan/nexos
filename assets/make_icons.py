@@ -107,6 +107,13 @@ tile("nexos-games","#ff6bb5","#7a3df0",sh(gp,12,.2)+gp+gd)
 # --- Screen time: an hourglass
 hg='<rect x="160" y="112" width="192" height="30" rx="15" fill="#fff"/><rect x="160" y="370" width="192" height="30" rx="15" fill="#fff"/><path d="M182 150h148v28c0 44-46 60-46 78s46 34 46 78v28H182v-28c0-44 46-60 46-78s-46-34-46-78z" fill="#fff" opacity=".5"/><path d="M206 196h100c-10 26-38 36-50 52-12-16-40-26-50-52z" fill="#fff"/><path d="M202 354c4-40 40-44 54-66 14 22 50 26 54 66z" fill="#fff"/>'
 tile("nexos-screentime","#5ad1c8","#2467d8",sh(hg,9,.18)+hg)
+# --- Characters: letters from around the world on keys
+def cap(x,y,c,g): return f'<rect x="{x}" y="{y+10}" width="132" height="132" rx="32" fill="#000" opacity=".16"/><rect x="{x}" y="{y}" width="132" height="132" rx="32" fill="{c}"/>'+g
+ch=cap(112,112,"#fff",'<path d="M212 200a34 34 0 1 0-8 26M144 196h68M176 146l22-16" fill="none" stroke="#2467d8" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>')
+ch+=cap(268,112,"#ffd96b",'<path d="M300 220h22c-16-14-24-28-24-46 0-24 16-38 36-38s36 14 36 38c0 18-8 32-24 46h22" fill="none" stroke="#5a3410" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>')
+ch+=cap(112,268,"#7ff0d2",'<path d="M206 306c-34-14-58 6-58 32s24 46 58 32M134 326h56M134 350h50" fill="none" stroke="#0d5c5a" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>')
+ch+=cap(268,268,"#fff",'<path d="M296 314h76M334 296v18M314 332c4 22 24 40 48 48M354 332c-4 22-24 40-48 48" fill="none" stroke="#7a3df0" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>')
+tile("nexos-characters","#5cc3ff","#4a3fd6",ch)
 ky='<circle cx="190" cy="226" r="78" fill="none" stroke="#fff" stroke-width="38"/><path d="M246 282l126 126M330 366l38-38M294 330l30-30" fill="none" stroke="#fff" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>'
 tile("nexos-passwords","#ffc65c","#c9702a",sh(ky,9,.18)+ky)
 bx=lambda x:f'<rect x="{x}" y="176" width="126" height="160" rx="26" fill="#fff"/><rect x="{x+24}" y="204" width="78" height="54" rx="10" fill="#d8e6fb"/><circle cx="{x+63}" cy="300" r="12" fill="#38c98a"/>'

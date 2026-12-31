@@ -14,7 +14,9 @@ More help is in [README.txt](release/README.txt).
 
 ## Make it yours
 
-Pick a look in **Settings > Appearance** to change the whole desktop at once, or change each part yourself: dock, menu bar, windows, colors, wallpapers, widgets and screen corners. **Ctrl + Shift + Esc** opens the Task Manager, **Super + Shift + 5** takes pictures and films the screen, **Super + V** shows everything you copied, and **Super + .** opens the emoji.
+Pick a look in **Settings > Appearance** to change the whole desktop at once, or change each part yourself: dock, menu bar, windows, colors, wallpapers, widgets and screen corners. **Ctrl + Shift + Esc** opens the Task Manager, **Super + Shift + 5** takes pictures and films the screen, **Super + V** shows everything you copied, and **Super + .** opens the emoji, letters and signs.
+## Every letter there is
+Nexos shows every character of [Unicode 18](https://www.unicode.org/versions/Unicode18.0.0/): the writing of every language, old scripts like hieroglyphs and cuneiform, math, music and symbols. **Characters** finds any of them by name ("euro"), by meaning ("water" finds 水) or by number ("U+20AC"), and **Super + .** types one right where you are. About 6 in 100 have no free drawing yet, nearly all of them ancient Chinese seal script that was only added in 2026. They show as a small box with their number. For accents on a normal keyboard, pick a key under **Settings > Keyboard > Key for accents**: press it, then ' and e, and you get é.
 
 ## Games
 **Games** shows everything you can play in one place: Steam, Epic, GOG, Roblox, Minecraft, Android and the Store. While a game is in front, **Game Mode** gives it full speed and keeps notifications away. **Super + G** switches it by hand, and Settings > Games can show the frames per second.
@@ -61,6 +63,7 @@ GitHub then builds the disc, puts it under Releases, and sends the update to eve
 | `shell/` | Menu bar, dock, launcher, search, settings, store, Nesu and Phone (C++ and QML). What Nesu understands is in `shell/qml/shell/nesu.js` |
 | `wayfire-plugins/` | Window title bars and the open, close and minimize animations (C++) |
 | `assets/` | Programs that draw the icons, wallpapers and boot animation, and make the sounds |
+| `fonts/` | The fonts for everything Debian's own fonts can't show, with where they're from |
 | `overlay/` | Files that go into the system as they are, sent with every update |
 | `sys/` | Settings that only go onto a new disc |
 | `store/` | The program that checks what people send in for the Store |
@@ -78,4 +81,4 @@ sudo scripts/build-iso.sh    # makes out/Nexos.iso
 
 ## What it's made of
 
-Nexos's own code, icons, wallpapers and sounds were made for this project. It's built on Debian 13 and includes Wayfire, Firefox ESR, Waydroid, Thunar and many other open-source programs under their own licences. The window effects in `wayfire-plugins/` build on Wayfire, which uses the MIT licence. Nesu's voice isn't part of Nexos: it's downloaded when you turn it on, and is made of [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0), NVIDIA's Parakeet speech recognition (CC BY 4.0), Silero VAD (MIT), the Piper voice "Kristin" and eSpeak NG (GPL). `shell/third_party` holds the one header needed to use it.
+Nexos's own code, icons, wallpapers and sounds were made for this project. It's built on Debian 13 and includes Wayfire, Firefox ESR, Waydroid, Thunar and many other open-source programs under their own licences. The window effects in `wayfire-plugins/` build on Wayfire, which uses the MIT licence. Nesu's voice isn't part of Nexos: it's downloaded when you turn it on, and is made of [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0), NVIDIA's Parakeet speech recognition (CC BY 4.0), Silero VAD (MIT), the Piper voice "Kristin" and eSpeak NG (GPL). `shell/third_party` holds the one header needed to use it. The fonts in `fonts/` come from Noto, Jigmo, NewGardiner and GNU Unifont (SIL Open Font License and CC0, see [fonts/README.md](fonts/README.md)). The names and meanings of characters and emoji come from the Unicode Character Database, Unihan and CLDR (© Unicode, Inc., [Unicode License](https://www.unicode.org/license.txt)).

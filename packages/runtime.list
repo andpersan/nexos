@@ -20,7 +20,7 @@ qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtquick-layouts qml6-
 qml6-module-qtquick-effects qml6-module-qtquick-shapes qml6-module-qtquick-dialogs qml6-module-qtqml-workerscript qml6-module-qtqml-models qml6-module-qt-labs-folderlistmodel
 qml6-module-org-kde-layershell qt6-svg-plugins qt6-wayland qt6-qpa-plugins qt6-gtk-platformtheme
 # --- fonts
-fonts-inter fonts-jetbrains-mono fonts-noto-color-emoji fonts-droid-fallback fonts-dejavu-core adwaita-icon-theme hicolor-icon-theme
+fonts-inter fonts-jetbrains-mono fonts-noto-color-emoji fonts-noto-core fonts-droid-fallback fonts-dejavu-core adwaita-icon-theme hicolor-icon-theme
 # --- apps
 firefox-esr thunar thunar-volman thunar-archive-plugin tumbler gvfs gvfs-backends gvfs-fuse file-roller foot mousepad ristretto celluloid
 # --- app compatibility

@@ -38,6 +38,11 @@ int applySettings(const QVariantMap &c)
         if (f.open(QFile::ReadOnly)) for (const auto &l : QString::fromUtf8(f.readAll()).split('\n')) if (l.startsWith("XKBLAYOUT=")) kb = l.mid(10).remove('"');
         if (kb.isEmpty()) kb = "us";
     }
+    // Keyboards without Latin letters keep English beside them, or passwords and addresses couldn't be typed
+    QStringList kopt; static const QStringList other = QString("af am ara bd bg brai bt by eg et ge gn gr il in iq ir kg kh kz la lk ma mk mm mn mv np pk rs ru sy th tj ua").split(' ');
+    if (other.contains(kb)) kb = "us," + kb;
+    if (kb.contains(',')) kopt << "grp:alt_shift_toggle";
+    if (const QString k = c["composeKey"].toString(); k == "ralt" || k == "caps" || k == "menu" || k == "rctrl") kopt << "compose:" + k;
     QString plugins = "alpha animate-placeholder autostart command extra-gestures fast-switcher foreign-toplevel gtk-shell grid idle ipc ipc-rules move preserve-output resize scale session-lock shortcuts-inhibit vswipe vswitch wayfire-shell window-rules wm-actions workarounds-placeholder wsets xdg-activation zoom nexos-decor";
     plugins.replace("animate-placeholder ", "").replace("workarounds-placeholder ", "").replace("alpha ", "");
     if (blur) plugins += " blur";
@@ -48,7 +53,7 @@ int applySettings(const QVariantMap &c)
     QTextStream o(&s);
     o << "# Written by Nexos Settings. Put your own additions in ~/.config/nexos/wayfire-extra.ini\n"
       << "[core]\nplugins = " << plugins << "\nvwidth = 3\nvheight = 1\npreferred_decoration_mode = server\nclose_top_view = <super> KEY_Q | <alt> KEY_F4\nxwayland = lazy\nfocus_button_with_modifiers = false\nbackground_color = \\#0a1020ff\ntransaction_timeout = 200\n\n"
-      << "[input]\nxkb_layout = " << kb << "\nkb_repeat_delay = " << (qgetenv("NEXOS_SOFT") == "1" ? 900 : 450) << "\nkb_repeat_rate = 30\nnatural_scroll = " << (c["naturalScroll"].toBool() ? "true" : "false") << "\ntap_to_click = " << (c["tapToClick"].toBool() ? "true" : "false")
+      << "[input]\nxkb_layout = " << kb << "\nxkb_options = " << kopt.join(',') << "\nkb_repeat_delay = " << (qgetenv("NEXOS_SOFT") == "1" ? 900 : 450) << "\nkb_repeat_rate = 30\nnatural_scroll = " << (c["naturalScroll"].toBool() ? "true" : "false") << "\ntap_to_click = " << (c["tapToClick"].toBool() ? "true" : "false")
       << "\nmouse_natural_scroll = " << (c["mouseNatural"].toBool() ? "true" : "false") << "\nmouse_cursor_speed = " << gs(c["pointerSpeed"].toDouble()) << "\ntouchpad_cursor_speed = " << gs(c["pointerSpeed"].toDouble()) << "\ncursor_theme = Nexos\ncursor_size = " << cursor << "\n\n"
       << "[command]\n";
     struct B { const char *id, *key, *cmd; } binds[] = {

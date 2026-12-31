@@ -3,6 +3,7 @@
 #include "clips.h"
 #include "guard.h"
 #include "pad.h"
+#include "chars.h"
 #include "stage.h"
 #include "config.h"
 #include "greetd.h"
@@ -192,6 +193,7 @@ int main(int argc, char **argv)
     qmlRegisterType<Memo>("Nexos.Native", 1, 0, "Memo");
     qmlRegisterType<Stage>("Nexos.Native", 1, 0, "Stage");
     qmlRegisterType<Pad>("Nexos.Native", 1, 0, "Pad");
+    qmlRegisterType<Chars>("Nexos.Native", 1, 0, "Chars");
     qmlRegisterType<Vault>("Nexos.Native", 1, 0, "Vault");
     qmlRegisterType<Sketch>("Nexos.Native", 1, 0, "Sketch");
     qmlRegisterType<Voice>("Nexos.Native", 1, 0, "Voice");

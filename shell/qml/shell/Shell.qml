@@ -86,7 +86,7 @@ QtObject {
         else if (a === "dark") Config.set("dark", !Theme.dark); else if (a === "mute") command("volume-mute"); else if (a === "focus") Config.set("dnd", !(Config.dnd === true)); else if (a === "note") Sys.spawn(["nexos", "notes", "new"]); else if (a === "music") Sys.run(["playerctl", "play-pause"]); else if (a === "screenoff") Sys.wm("nexos/screens-off"); else command(a) }
     property var glows: null
     function glow(at) { if (Theme.still) return; if (!glows) { const c = Qt.createComponent("qrc:/qml/shell/Glow.qml"); if (c.status !== Component.Ready) { console.warn(c.errorString()); return } glows = c.createObject(null) } glows.go(at) }
-    readonly property var extras: [["Emoji", "smileys symbols characters", "emoji", "nexos-emoji"], ["Screen saver", "idle stars flow", "saver", "nexos-saver"], ["Clipboard history", "copy paste copied", "clips", "nexos-clips"], ["Screen Time", "usage limits children parental hours", "usage", "nexos-screentime"], ["Users", "accounts people guest child family", "people", "nexos-settings"], ["Screenshot and recording", "screen capture picture video film", "shotbar", "nexos-screenshot"]]
+    readonly property var extras: [["Emoji", "smileys", "emoji", "nexos-emoji"], ["Screen saver", "idle stars flow", "saver", "nexos-saver"], ["Clipboard history", "copy paste copied", "clips", "nexos-clips"], ["Screen Time", "usage limits children parental hours", "usage", "nexos-screentime"], ["Users", "accounts people guest child family", "people", "nexos-settings"], ["Screenshot and recording", "screen capture picture video film", "shotbar", "nexos-screenshot"]]
     // Panels that exist only while they're open
     property var sheets: ({})
     property var timeUp: null          // a child's screen time is over
@@ -100,7 +100,7 @@ QtObject {
     readonly property Timer later: Timer { onTriggered: { const q = shell.queue; shell.queue = []; for (const f of q) f() } }
     function paste() { const term = win && /^(?:foot|footclient|.*[Kk]onsole|.*terminal.*|kitty|Alacritty|org\.wezfurlong.*)$/i.test(win.appId); keys(term ? ["ctrl", "shift"] : ["ctrl"], "v") }
     function pasteFile(path, img) { Sys.run(["sh", "-c", (img ? "wl-copy --type image/png" : "wl-copy --type text/plain") + " < \"$1\"", "sh", path], () => soon(paste, 60)) }
-    function typeText(t) { Sys.run(["wtype", t]) }
+    function typeText(t) { Sys.run(["wtype", "--", t]) }
     // Folders in the dock
     property var stackDir: ({ p: "Downloads", v: "auto" })
     property real stackAt: 0
