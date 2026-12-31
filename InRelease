@@ -1,0 +1,19 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Origin: Nexos
+Label: Nexos
+Suite: stable
+Codename: nexos
+Architectures: amd64
+Date: Thu, 31 Dec 2026 05:30:50 +0000
+Description: New versions of Nexos
+SHA256:
+ 9e9de12aa3bfe7744ce9218fd6fe5f05a442359a04f30dbaa5893ca69d5b4a16 2461 Packages
+-----BEGIN PGP SIGNATURE-----
+
+iHUEARYKAB0WIQQeycT7b6UEgVZXbrZ3eJmiB1Ip7QUCazXoigAKCRB3eJmiB1Ip
+7eSNAQD6Z1EmV+EVio9BbF9lD1mzchWzucwSpe/lEmew/fDyBgEA8TF9VXzt4hmR
+h/r3V+dLQi7POTbz4NMfS9vDO9AyggM=
+=oIyu
+-----END PGP SIGNATURE-----

@@ -1,0 +1,26 @@
+Package: nexos-desktop
+Version: 1.6
+Architecture: amd64
+Maintainer: Nexos <nexos@localhost>
+Section: x11
+Priority: optional
+Depends: libc6 (>= 2.38), libcairo2 (>= 1.2.4), libgcc-s1 (>= 3.0), libgles2, libglib2.0-0t64 (>= 2.12.0), libpango-1.0-0 (>= 1.14.0), libpangocairo-1.0-0 (>= 1.14.0), libqt6core6t64 (>= 6.8.2), libqt6dbus6 (>= 6.8.2), libqt6gui6 (>= 6.4.0), libqt6network6 (>= 6.6.1), libqt6qml6 (>= 6.6.0), libqt6quick6 (>= 6.6.0), libqt6svg6 (>= 6.6.0), libqt6waylandclient6 (>= 6.6.0), libstdc++6 (>= 14), libwayland-client0 (>= 1.20.0), libwf-config1 (>= 0.9.0), libwlroots-0.18 (>= 0.18.0), qt6-declarative-private-abi (= 6.8.2), qt6-svg-private-abi (= 6.8.2), zlib1g (>= 1:1.2.0), qml6-module-qtquick, qml6-module-qtquick-window, qml6-module-qtquick-layouts, qml6-module-qtquick-controls, qml6-module-qtquick-templates, qml6-module-qtquick-effects, qml6-module-qtquick-shapes, qml6-module-qtquick-dialogs, qml6-module-qtqml-workerscript, qml6-module-qtqml-models, qml6-module-qt-labs-folderlistmodel, qml6-module-org-kde-layershell, qt6-svg-plugins, qt6-wayland, qt6-qpa-plugins, qt6-gtk-platformtheme, wayfire (>= 0.9), wayfire (<< 0.10), labwc, xinit, xserver-xorg-core, xserver-xorg-legacy, xserver-xorg-video-fbdev, xserver-xorg-input-libinput, greetd, plymouth, plymouth-label, swaylock, swayidle, grim, slurp, wf-recorder, ffmpeg, libsodium23, restic, wl-clipboard, wtype, wlr-randr, wlsunset, jq, playerctl, brightnessctl, network-manager, pulseaudio-utils, wireplumber, pipewire-bin, libspa-0.2-bluetooth, bluez, bluez-obexd, openssl, python3, foot, thunar, libnotify-bin, fonts-inter, fonts-jetbrains-mono, nexos-fonts (>= 18), adwaita-icon-theme, mate-polkit, xdg-user-dirs, xdg-utils, flatpak, bubblewrap, passwd, polkitd, pkexec, curl
+Description: The Nexos desktop
+ Menu bar, dock, launcher, search, control center, settings, store and window effects.
+Filename: nexos-desktop_1.6_amd64.deb
+Size: 18185776
+SHA256: 9a511b1763f66ba11d4ae4c963808e525ffef9f867d995c7a7095aa242faef3a
+
+Package: nexos-fonts
+Version: 18.0
+Architecture: all
+Maintainer: Nexos <nexos@localhost>
+Section: fonts
+Priority: optional
+Depends: fontconfig, fonts-noto-core, fonts-noto-color-emoji, fonts-droid-fallback, fonts-dejavu-core
+Description: Every character of Unicode 18.0
+ Letters, signs and symbols that no Debian font package has.
+Filename: nexos-fonts_18.0_all.deb
+Size: 19987500
+SHA256: 8c99cbdbc7127be7271088dc23756f72c78f4de52e37c1a67a04f29fae3e2527
+
